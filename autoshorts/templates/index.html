@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ channel_name }} - Studio</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #68738a;
+      --line: #e7eaf0;
+      --surface: #ffffff;
+      --canvas: #f5f7fb;
+      --nav: #111827;
+      --nav-active: #202939;
+      --green: #2c7a67;
+      --green-soft: #e9f4ef;
+      --yellow: #f2b84b;
+      --red: #b44d55;
+      --red-soft: #faecee;
+      --blue: #4267d5;
+      --shadow: 0 10px 30px rgba(27, 39, 69, .08);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Aptos", "Segoe UI", sans-serif; color: var(--ink); background: var(--canvas); }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+    .sidebar { position: sticky; top: 0; height: 100vh; background: var(--nav); color: #fff; padding: 22px 14px; display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px 25px; }
+    .brand-mark { width: 36px; height: 36px; border-radius: 8px; background: #ef5b43; display: grid; place-items: center; }
+    .brand-mark svg { width: 19px; }
+    .brand-name { font-weight: 750; font-size: 15px; }
+    .brand-sub { color: #aab3c2; font-size: 11px; margin-top: 2px; }
+    .nav { display: grid; gap: 4px; }
+    .nav-item { border: 0; color: #bac3d1; background: transparent; border-radius: 7px; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 11px; text-align: left; }
+    .nav-item svg { width: 18px; }
+    .nav-item.active { background: var(--nav-active); color: #fff; }
+    .nav-item:hover { background: #1a2434; color: #fff; }
+    .sidebar-bottom { margin-top: auto; border-top: 1px solid #293445; padding: 14px 8px 2px; }
+    .account { display: flex; align-items: center; gap: 9px; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: #dce8ef; color: #263d4a; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+    .account-name { font-size: 12px; font-weight: 700; }
+    .account-sub { color: #8f9aaa; font-size: 10px; margin-top: 2px; }
+    .main { min-width: 0; }
+    .topbar { height: 72px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
+    .topbar h1 { margin: 0; font-size: 20px; letter-spacing: 0; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .icon-button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: #5d687a; display: grid; place-items: center; }
+    .icon-button svg { width: 17px; }
+    .primary { min-height: 40px; border: 0; border-radius: 7px; background: var(--ink); color: #fff; padding: 0 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 13px; }
+    .primary svg { width: 16px; }
+    .content { max-width: 1440px; margin: 0 auto; padding: 28px 32px 40px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; min-height: 94px; }
+    .stat-label { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .stat-label svg { width: 16px; color: #9aa3b2; }
+    .stat-value { font-size: 27px; font-weight: 760; margin-top: 8px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+    .panel-header { min-height: 58px; padding: 0 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+    .panel-title { font-size: 14px; font-weight: 750; }
+    .tabs { display: flex; align-items: center; gap: 3px; }
+    .tab { border: 0; background: transparent; color: var(--muted); height: 58px; padding: 0 12px; border-bottom: 2px solid transparent; font-size: 12px; }
+    .tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+    .filters { display: flex; align-items: center; gap: 8px; }
+    .search { height: 36px; width: 210px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px 0 34px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23858fa1' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat 10px center; }
+    .short-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 18px; }
+    .short-card { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+    .short-card:hover { box-shadow: var(--shadow); }
+    .thumb { height: 190px; background: #dde3ec; position: relative; overflow: hidden; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-fallback { height: 100%; display: grid; place-items: center; color: #7a8597; background: linear-gradient(135deg, #edf1f7, #dde5ef); }
+    .thumb-fallback svg { width: 28px; }
+    .status { position: absolute; left: 10px; top: 10px; border-radius: 5px; padding: 5px 8px; background: rgba(255,255,255,.94); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; }
+    .status.rendered { color: var(--blue); }
+    .status.approved { color: var(--green); }
+    .status.uploaded { color: #246b72; }
+    .status.rejected { color: var(--red); }
+    .status.draft { color: #7b8494; }
+    .duration { position: absolute; right: 10px; bottom: 10px; background: rgba(17,24,39,.82); color: #fff; border-radius: 4px; padding: 4px 6px; font-size: 10px; }
+    .card-body { padding: 14px; }
+    .card-title { min-height: 38px; font-size: 13px; line-height: 1.45; font-weight: 720; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-meta { margin-top: 8px; display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+    .card-actions { border-top: 1px solid var(--line); margin: 12px -14px -14px; padding: 9px 10px; display: flex; gap: 6px; }
+    .card-actions button { flex: 1; height: 34px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #4c5668; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .card-actions button svg { width: 13px; }
+    .card-actions .approve { color: var(--green); border-color: #bcd8cc; }
+    .card-actions .danger { color: var(--red); }
+    .empty { grid-column: 1/-1; text-align: center; color: var(--muted); padding: 70px 20px; }
+    .queue { margin-top: 18px; }
+    .queue-row { display: grid; grid-template-columns: 44px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+    .queue-row:last-child { border-bottom: 0; }
+    .queue-number { width: 28px; height: 28px; border-radius: 50%; background: #f0f2f6; display: grid; place-items: center; color: #737d8d; font-size: 11px; }
+    .queue-topic { font-size: 13px; font-weight: 700; }
+    .queue-note { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .queue-create { border: 1px solid var(--line); background: #fff; border-radius: 6px; height: 32px; padding: 0 9px; color: #4c5668; font-size: 11px; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(17,24,39,.48); align-items: center; justify-content: center; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(560px, 100%); background: #fff; border-radius: 9px; box-shadow: 0 24px 70px rgba(0,0,0,.22); overflow: hidden; }
+    .modal.video-modal { width: min(960px, 92vw); }
+    .modal-header { min-height: 58px; padding: 0 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+    .modal-header h2 { margin: 0; font-size: 15px; }
+    .modal-close { border: 0; background: transparent; color: #747f91; width: 34px; height: 34px; }
+    .modal-close svg { width: 18px; }
+    .modal-body { padding: 18px; }
+    .form-grid { display: grid; gap: 14px; }
+    label { display: grid; gap: 6px; color: #59647a; font-size: 11px; font-weight: 700; }
+    input, textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); outline: none; }
+    input, select { height: 42px; padding: 0 11px; }
+    textarea { min-height: 82px; resize: vertical; padding: 10px 11px; }
+    input:focus, textarea:focus, select:focus { border-color: #8da2d9; box-shadow: 0 0 0 3px rgba(66,103,213,.09); }
+    .modal-footer { border-top: 1px solid var(--line); padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px; }
+    .secondary { height: 40px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: #59647a; padding: 0 14px; font-weight: 700; font-size: 12px; }
+    .video-wrap { background: #090b10; aspect-ratio: 16/9; display: grid; place-items: center; }
+    .video-wrap video { max-width: 100%; max-height: 72vh; }
+    .jobbar { display: none; position: fixed; z-index: 30; right: 20px; bottom: 20px; width: 360px; max-width: calc(100vw - 40px); border-radius: 8px; background: var(--nav); color: #fff; box-shadow: 0 18px 50px rgba(17,24,39,.25); overflow: hidden; }
+    .jobbar.open { display: block; }
+    .job-head { height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #293445; }
+    .job-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 750; }
+    .spinner { width: 13px; height: 13px; border: 2px solid #738096; border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .job-log { max-height: 180px; overflow: auto; margin: 0; padding: 12px 14px; color: #bdc6d4; font: 10px/1.55 "SFMono-Regular", Consolas, monospace; white-space: pre-wrap; }
+    .toast { display: none; position: fixed; z-index: 40; top: 84px; right: 24px; border: 1px solid #bed7ca; background: #fff; color: var(--green); border-radius: 7px; padding: 12px 14px; box-shadow: var(--shadow); font-size: 12px; }
+    .toast.open { display: block; }
+    @media (max-width: 1100px) { .short-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 760px) { .app { grid-template-columns: 64px minmax(0,1fr); } .sidebar { padding: 16px 8px; } .brand { justify-content: center; padding: 2px 0 20px; } .brand-copy, .nav-item span, .sidebar-bottom { display: none; } .nav-item { justify-content: center; padding: 0; } .topbar { padding: 0 16px; } .content { padding: 20px 16px; } .stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .short-grid { grid-template-columns: 1fr; } .search { width: 150px; } .panel-header { align-items: flex-start; height: auto; padding: 10px 12px; gap: 8px; } .filters { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><i data-lucide="clapperboard"></i></div>
+        <div class="brand-copy"><div class="brand-name">Shorts Studio</div><div class="brand-sub">{{ channel_series }}</div></div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-view="studio"><i data-lucide="layout-dashboard"></i><span>Studio</span></button>
+        <button class="nav-item" data-view="queue"><i data-lucide="list-video"></i><span>Content queue</span></button>
+        <button class="nav-item" data-view="published"><i data-lucide="send"></i><span>Published</span></button>
+      </nav>
+      <div class="sidebar-bottom"><div class="account"><div class="avatar">YT</div><div><div class="account-name">{{ channel_name }}</div><div class="account-sub">Local workspace</div></div></div></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="page-title">Studio</h1>
+        <div class="top-actions">
+          <button class="icon-button" id="refresh-button" title="Refresh"><i data-lucide="refresh-cw"></i></button>
+          <button class="primary" id="create-button"><i data-lucide="plus"></i><span>New Short</span></button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="stats">
+          <div class="stat"><div class="stat-label"><span>Total Shorts</span><i data-lucide="layers-3"></i></div><div class="stat-value" id="stat-total">0</div></div>
+          <div class="stat"><div class="stat-label"><span>Ready to review</span><i data-lucide="eye"></i></div><div class="stat-value" id="stat-rendered">0</div></div>
+          <div class="stat"><div class="stat-label"><span>Approved</span><i data-lucide="circle-check"></i></div><div class="stat-value" id="stat-approved">0</div></div>
+          <div class="stat"><div class="stat-label"><span>Published</span><i data-lucide="youtube"></i></div><div class="stat-value" id="stat-uploaded">0</div></div>
+        </section>
+
+        <section class="panel" id="short-panel">
+          <div class="panel-header">
+            <div class="tabs">
+              <button class="tab active" data-filter="all">All</button>
+              <button class="tab" data-filter="rendered">Review</button>
+              <button class="tab" data-filter="approved">Approved</button>
+              <button class="tab" data-filter="uploaded">Published</button>
+            </div>
+            <div class="filters"><input class="search" id="search" placeholder="Search Shorts"></div>
+          </div>
+          <div class="short-grid" id="short-grid"></div>
+        </section>
+
+        <section class="panel queue" id="queue-panel">
+          <div class="panel-header"><div class="panel-title">Up next</div><button class="secondary" id="run-button">Run 1</button></div>
+          <div id="queue-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="create-modal">
+    <div class="modal">
+      <div class="modal-header"><h2>Create a new Short</h2><button class="modal-close" data-close="create-modal"><i data-lucide="x"></i></button></div>
+      <div class="modal-body"><div class="form-grid">
+        <label>Topic<input id="topic-input" placeholder="How database indexes work"></label>
+        <label>Script notes<textarea id="notes-input" placeholder="Angles, examples, or facts to include"></textarea></label>
+        <label>Next episode CTA<input id="next-input" placeholder="SQL vs NoSQL"></label>
+        <label>Script provider<select id="writer-provider-select"><option value="ollama">Ollama - free, local</option><option value="anthropic">Anthropic Claude - paid API</option></select></label>
+        <label>Voice<select id="tts-select"><option value="">Channel default</option><option value="kokoro">Kokoro</option><option value="edge">Edge</option><option value="openai">OpenAI</option><option value="elevenlabs">ElevenLabs</option><option value="silent">Silent</option></select></label>
+      </div></div>
+      <div class="modal-footer"><button class="secondary" data-close="create-modal">Cancel</button><button class="primary" id="submit-create"><i data-lucide="wand-sparkles"></i>Generate & render</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="video-modal">
+    <div class="modal video-modal">
+      <div class="modal-header"><h2 id="video-title">Preview</h2><button class="modal-close" data-close="video-modal"><i data-lucide="x"></i></button></div>
+      <div class="video-wrap"><video id="video-player" controls></video></div>
+    </div>
+  </div>
+
+  <div class="jobbar" id="jobbar">
+    <div class="job-head"><div class="job-title"><div class="spinner" id="job-spinner"></div><span id="job-label">Working</span></div><button class="modal-close" id="close-job"><i data-lucide="x"></i></button></div>
+    <pre class="job-log" id="job-log"></pre>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let data = { shorts: [], queue: [], counts: {}, config: {} };
+    let activeFilter = "all";
+
+    function esc(value) {
+      const span = document.createElement("span"); span.textContent = value || ""; return span.innerHTML;
+    }
+    function formatDuration(seconds) { if (!seconds) return ""; const s = Math.round(seconds); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+
+    async function refresh() {
+      const response = await fetch("/api/data"); data = await response.json();
+      const writerSelect = document.getElementById("writer-provider-select");
+      if (writerSelect && data.config?.writer_provider) writerSelect.value = data.config.writer_provider;
+      document.getElementById("stat-total").textContent = data.shorts.length;
+      document.getElementById("stat-rendered").textContent = data.counts.rendered || 0;
+      document.getElementById("stat-approved").textContent = data.counts.approved || 0;
+      document.getElementById("stat-uploaded").textContent = data.counts.uploaded || 0;
+      renderShorts(); renderQueue();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderShorts() {
+      const grid = document.getElementById("short-grid");
+      const search = document.getElementById("search").value.trim().toLowerCase();
+      let shorts = data.shorts.filter(item => activeFilter === "all" || item.status === activeFilter);
+      if (search) shorts = shorts.filter(item => item.title.toLowerCase().includes(search));
+      if (!shorts.length) { grid.innerHTML = '<div class="empty">No Shorts match this view.</div>'; return; }
+      grid.innerHTML = shorts.map(item => `
+        <article class="short-card">
+          <div class="thumb">
+            ${item.thumbnail_url ? `<img src="${item.thumbnail_url}" alt="">` : '<div class="thumb-fallback"><i data-lucide="image"></i></div>'}
+            <span class="status ${item.status}">${esc(item.status)}</span>
+            ${item.duration ? `<span class="duration">${formatDuration(item.duration)}</span>` : ""}
+          </div>
+          <div class="card-body">
+            <div class="card-title">${esc(item.title)}</div>
+            <div class="card-meta"><span>${item.scene_count || 0} scenes</span><span>${esc(item.updated)}</span></div>
+            <div class="card-actions">
+              ${item.video_url ? `<button onclick="openVideo('${esc(item.video_url)}','${esc(item.title)}')"><i data-lucide="play"></i>Preview</button>` : `<button onclick="action('preview','${esc(item.name)}')"><i data-lucide="image"></i>Stills</button>`}
+              ${item.status === "rendered" ? `<button class="approve" onclick="action('approve','${esc(item.name)}')"><i data-lucide="circle-check"></i>Approve</button><button class="danger" onclick="rejectShort('${esc(item.name)}')"><i data-lucide="x"></i>Reject</button>` : ""}
+              ${item.status === "approved" ? `<button class="approve" onclick="action('publish','')"><i data-lucide="send"></i>Publish</button>` : ""}
+              ${item.status !== "rendered" && item.status !== "approved" ? `<button onclick="action('render','${esc(item.name)}')"><i data-lucide="clapperboard"></i>Render</button>` : ""}
+            </div>
+          </div>
+        </article>`).join("");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderQueue() {
+      const list = document.getElementById("queue-list");
+      if (!data.queue.length) { list.innerHTML = '<div class="empty">The content queue is empty.</div>'; return; }
+      list.innerHTML = data.queue.map((item, index) => `
+        <div class="queue-row"><div class="queue-number">${index + 1}</div><div><div class="queue-topic">${esc(item.topic)}</div>${item.notes ? `<div class="queue-note">${esc(item.notes)}</div>` : ""}</div><button class="queue-create" onclick="prefillTopic('${esc(item.topic)}','${esc(item.notes || '')}')">Create</button></div>`).join("");
+    }
+
+    async function action(actionName, ref) {
+      const response = await fetch("/api/action", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ action: actionName, ref }) });
+      const result = await response.json();
+      if (result.job_id) monitorJob(result.job_id, actionName === "publish" ? "Publishing" : actionName.charAt(0).toUpperCase() + actionName.slice(1));
+      else toast(result.error || "Action failed");
+    }
+
+    async function rejectShort(ref) {
+      const reason = window.prompt("Reason for rejecting this Short (optional):", "") ?? "";
+      if (reason === null) return;
+      await actionWithReason("reject", ref, reason);
+    }
+
+    async function actionWithReason(actionName, ref, reason) {
+      const response = await fetch("/api/action", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:actionName,ref,reason})});
+      const result = await response.json(); if (result.job_id) monitorJob(result.job_id,"Rejecting");
+    }
+
+    async function monitorJob(jobId, label) {
+      const bar = document.getElementById("jobbar"); bar.classList.add("open");
+      document.getElementById("job-label").textContent = label;
+      const poll = async () => {
+        const response = await fetch(`/api/jobs/${jobId}`); const job = await response.json();
+        document.getElementById("job-log").textContent = job.output || "Starting...";
+        if (job.status === "running") setTimeout(poll, 800);
+        else {
+          document.getElementById("job-spinner").style.display = "none";
+          document.getElementById("job-label").textContent = job.status === "complete" ? "Completed" : "Failed";
+          await refresh(); toast(job.status === "complete" ? "Task completed" : "Task failed");
+        }
+      }; poll();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function openVideo(url, title) { document.getElementById("video-title").textContent = title; const player = document.getElementById("video-player"); player.src = url; openModal("video-modal"); player.play().catch(() => {}); }
+    function prefillTopic(topic, notes) { document.getElementById("topic-input").value = topic; document.getElementById("notes-input").value = notes; openModal("create-modal"); }
+    function toast(message) { const el = document.getElementById("toast"); el.textContent = message; el.classList.add("open"); setTimeout(() => el.classList.remove("open"), 2600); }
+
+    document.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => closeModal(button.dataset.close)));
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => backdrop.addEventListener("click", event => { if (event.target === backdrop) backdrop.classList.remove("open"); }));
+    document.getElementById("create-button").addEventListener("click", () => openModal("create-modal"));
+    document.getElementById("refresh-button").addEventListener("click", refresh);
+    document.getElementById("search").addEventListener("input", renderShorts);
+    document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => { document.querySelectorAll(".tab").forEach(t => t.classList.remove("active")); tab.classList.add("active"); activeFilter = tab.dataset.filter; renderShorts(); }));
+    document.querySelectorAll(".nav-item").forEach(item => item.addEventListener("click", () => { document.querySelectorAll(".nav-item").forEach(t => t.classList.remove("active")); item.classList.add("active"); const view = item.dataset.view; document.getElementById("queue-panel").style.display = view === "queue" ? "block" : "none"; document.getElementById("short-panel").style.display = view === "queue" ? "none" : "block"; document.getElementById("page-title").textContent = view === "queue" ? "Content queue" : view === "published" ? "Published" : "Studio"; if (view === "published") { activeFilter = "uploaded"; document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.filter === "uploaded")); renderShorts(); } else { activeFilter = "all"; document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.filter === "all")); renderShorts(); } }));
+
+    document.getElementById("submit-create").addEventListener("click", async () => {
+      const topic = document.getElementById("topic-input").value.trim(); if (!topic) { toast("Enter a topic"); return; }
+      const response = await fetch("/api/create", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic,notes:document.getElementById("notes-input").value.trim(),next:document.getElementById("next-input").value.trim(),tts:document.getElementById("tts-select").value,writer_provider:document.getElementById("writer-provider-select").value})});
+      const result = await response.json(); if (result.job_id) { closeModal("create-modal"); monitorJob(result.job_id,"Creating Short"); } else toast(result.error || "Could not create Short");
+    });
+
+    document.getElementById("run-button").addEventListener("click", async () => {
+      const response = await fetch("/api/run", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({count:1})}); const result = await response.json(); if (result.job_id) monitorJob(result.job_id,"Running automation");
+    });
+    document.getElementById("close-job").addEventListener("click", () => document.getElementById("jobbar").classList.remove("open"));
+    document.getElementById("video-modal").addEventListener("click", event => { if (event.target.id === "video-modal") { closeModal("video-modal"); document.getElementById("video-player").pause(); } });
+
+    refresh();
+  </script>
+</body>
+</html>

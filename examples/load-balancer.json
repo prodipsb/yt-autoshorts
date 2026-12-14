@@ -1,0 +1,76 @@
+{
+  "title": "Interview: How Load Balancers Keep Apps Alive ⚖️",
+  "description": "Your app went viral and the server crashed. Load balancers explained in 45 seconds: round robin, health checks and horizontal scaling. Part of the Interview Questions series.",
+  "tags": ["system design", "load balancer", "interview", "backend", "scaling", "nginx", "programming"],
+  "series": "INTERVIEW QUESTION #2",
+  "headline": "How load balancers work",
+  "pinned_comment": "Which interview topic should I explain next?",
+  "scenes": [
+    {
+      "narration": "Interviewer asks: your app just went *viral.* What breaks first?",
+      "visual": {"type": "chat", "speaker": "Interviewer", "message": "Traffic just went 10x overnight. What breaks first?", "spinner": true}
+    },
+    {
+      "narration": "Your *one server.* Every single request lands on the same machine.",
+      "visual": {"type": "flow",
+        "nodes": [{"label": "Users", "sub": "10x traffic", "color": "blue"}, {"label": "Server", "sub": "one machine", "color": "green"}],
+        "overload": 1, "value": "100% CPU", "label": "one server, all the traffic", "color": "red"}
+    },
+    {
+      "narration": "It maxes out, slows down, then *crashes.* Now nobody can use your app.",
+      "visual": {"type": "flow",
+        "nodes": [{"label": "Users", "sub": "10x traffic", "color": "blue"}, {"label": "Server", "sub": "one machine", "color": "green"}],
+        "down": 1, "badges": [{"node": 1, "text": "CRASHED", "color": "red"}], "value": "0", "label": "requests served", "color": "red"}
+    },
+    {
+      "narration": "The fix: add more servers, and put a *load balancer* in front of them.",
+      "visual": {"type": "flow",
+        "nodes": [
+          {"label": "Users", "sub": "10x traffic", "color": "blue", "x": 0, "y": 0.5},
+          {"label": "LB", "sub": "load balancer", "color": "yellow", "x": 0.4, "y": 0.5},
+          {"label": "Server 1", "sub": "app", "color": "green", "x": 1, "y": 0},
+          {"label": "Server 2", "sub": "app", "color": "green", "x": 1, "y": 0.5},
+          {"label": "Server 3", "sub": "app", "color": "green", "x": 1, "y": 1}],
+        "edges": [{"src": 0, "dst": 1}, {"src": 1, "dst": 2}, {"src": 1, "dst": 3}, {"src": 1, "dst": 4}],
+        "highlight": 1}
+    },
+    {
+      "narration": "It spreads requests across them. *Round robin* is the simplest: one, two, three, repeat.",
+      "visual": {"type": "flow",
+        "nodes": [
+          {"label": "Users", "sub": "10x traffic", "color": "blue", "x": 0, "y": 0.5},
+          {"label": "LB", "sub": "load balancer", "color": "yellow", "x": 0.4, "y": 0.5},
+          {"label": "Server 1", "sub": "app", "color": "green", "x": 1, "y": 0},
+          {"label": "Server 2", "sub": "app", "color": "green", "x": 1, "y": 0.5},
+          {"label": "Server 3", "sub": "app", "color": "green", "x": 1, "y": 1}],
+        "edges": [{"src": 0, "dst": 1}, {"src": 1, "dst": 2}, {"src": 1, "dst": 3}, {"src": 1, "dst": 4}],
+        "packets": true}
+    },
+    {
+      "narration": "If a server dies, *health checks* catch it, and traffic skips it automatically.",
+      "visual": {"type": "flow",
+        "nodes": [
+          {"label": "Users", "sub": "10x traffic", "color": "blue", "x": 0, "y": 0.5},
+          {"label": "LB", "sub": "health checks", "color": "yellow", "x": 0.4, "y": 0.5},
+          {"label": "Server 1", "sub": "app", "color": "green", "x": 1, "y": 0},
+          {"label": "Server 2", "sub": "app", "color": "green", "x": 1, "y": 0.5},
+          {"label": "Server 3", "sub": "app", "color": "green", "x": 1, "y": 1}],
+        "edges": [{"src": 0, "dst": 1}, {"src": 1, "dst": 2}, {"src": 1, "dst": 3}, {"src": 1, "dst": 4}],
+        "packets": true, "down": 3}
+    },
+    {
+      "narration": "A bigger machine is *vertical* scaling. More machines is *horizontal,* and it survives failures.",
+      "visual": {"type": "versus", "left_title": "Vertical", "right_title": "Horizontal",
+        "left_items": ["Bigger machine", "Has a ceiling", "One crash = down"],
+        "right_items": ["More machines", "Add as you grow", "Survives failures"]}
+    },
+    {
+      "narration": "In real systems you'll see *NGINX,* HAProxy, or a cloud load balancer like AWS ELB.",
+      "visual": {"type": "list", "heading": "Load balancers you'll meet", "items": ["NGINX", "HAProxy", "AWS Elastic Load Balancer", "Cloudflare / GCP LB"], "style": "check"}
+    },
+    {
+      "narration": "Rule of thumb: *scale out,* not up. Follow for part three: database indexing.",
+      "visual": {"type": "outro", "title": "Scale out, not up.", "cta": "Follow for #3: Database Indexing"}
+    }
+  ]
+}

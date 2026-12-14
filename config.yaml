@@ -1,0 +1,57 @@
+# autoshorts settings. Secrets (API keys) go in .env, never here.
+
+channel:
+  name: "My Tech Shorts"
+  series_prefix: "INTERVIEW QUESTION"   # pill at the top: "INTERVIEW QUESTION #3"
+  episode_offset: 1                     # you already posted 1 Short by hand, so numbering continues from #2
+
+writer:
+  provider: ollama                      # ollama (free, local) | anthropic (paid API)
+  target_seconds: 45
+  anthropic:
+    model: claude-opus-5-5
+    effort: medium                      # low | medium | high
+  ollama:
+    model: llama3.1:latest
+    base_url: http://127.0.0.1:11434
+    timeout: 900
+
+tts:                                    # the AI voice
+  provider: kokoro                      # kokoro (free, offline) | edge (free, online) | openai | elevenlabs | silent
+  speed: 1.1
+  kokoro:
+    voice: am_michael                   # try am_adam, am_onyx, bm_george, af_heart... (python -m autoshorts voices)
+    model_dir: models/kokoro
+  edge:
+    voice: en-US-AndrewNeural
+    rate: "+8%"
+  openai:
+    model: gpt-4o-mini-tts
+    voice: onyx
+  elevenlabs:
+    voice_id: ""                        # paste a voice id from: python -m autoshorts voices --tts elevenlabs
+    model_id: eleven_multilingual_v2
+
+video:
+  fps: 30
+  crf: 20                               # lower = better quality, bigger file
+  preset: medium
+  scene_gap: 0.15                       # pause between scenes (seconds)
+  tail: 1.2                             # hold the last frame (seconds)
+
+music:
+  file: ""                              # e.g. assets/music/lofi.mp3 (royalty-free only). Auto-ducks under the voice.
+  volume: 0.10
+
+output_dir: output
+
+review: true                            # true = nothing is uploaded until you approve it. false = fully automatic.
+
+youtube:
+  client_secrets: client_secret.json
+  token_file: youtube_token.json
+  category_id: "28"                     # Science & Technology
+  privacy: private                      # used with `upload --now`
+  timezone: Asia/Dhaka                  # your timezone
+  publish_times: ["18:00"]              # daily slots. Add more for 2/day, e.g. ["12:00", "19:00"]
+  made_for_kids: false

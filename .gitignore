@@ -1,0 +1,8 @@
+.env
+client_secret.json
+youtube_token.json
+models/
+output/
+__pycache__/
+*.pyc
+.venv/

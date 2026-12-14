@@ -1,0 +1,16 @@
+# Your content queue. `python -m autoshorts run --count 1` takes the next unused topic.
+# notes: optional hints for the script writer (angle, numbers, analogies).
+topics:
+  - topic: How database indexes work
+    notes: B-tree analogy like a book index; full table scan vs index lookup; cost on writes
+  - topic: SQL vs NoSQL
+    notes: when to pick each; schema, scaling, joins
+  - topic: What is database sharding
+  - topic: Rate limiting explained
+    notes: token bucket; 429 Too Many Requests
+  - topic: How a CDN makes websites fast
+  - topic: Message queues (Kafka, RabbitMQ) explained
+  - topic: Consistent hashing
+  - topic: What happens when you type a URL
+  - topic: Database replication (primary and replicas)
+  - topic: The CAP theorem in 45 seconds

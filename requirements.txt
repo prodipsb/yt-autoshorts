@@ -1,0 +1,17 @@
+anthropic>=2.20
+pydantic>=2.7
+pillow>=10.0
+numpy>=1.26
+soundfile>=0.12
+PyYAML>=6.0
+requests>=2.31
+tzdata>=2024.1
+# free offline AI voice
+kokoro-onnx>=0.4
+# free online voice (optional)
+edge-tts>=7.0
+# YouTube upload
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
+# Local web studio
+flask>=3.0

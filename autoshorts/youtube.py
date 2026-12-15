@@ -30,16 +30,49 @@ def _service(cfg):
         else:
             if not secrets.exists():
                 raise RuntimeError(f"Missing {secrets.name}. Follow 'Connect YouTube' in README.md.")
-            creds = InstalledAppFlow.from_client_secrets_file(str(secrets), SCOPES).run_local_server(port=0)
+            flow = InstalledAppFlow.from_client_secrets_file(str(secrets), SCOPES)
+            creds = flow.run_local_server(
+                port=0,
+                authorization_prompt_message="Authorize YouTube for the Codetones channel.",
+                open_browser=True,
+                prompt="select_account consent",
+                include_granted_scopes="true",
+            )
         token.write_text(creds.to_json(), encoding="utf-8")
     return build("youtube", "v3", credentials=creds, cache_discovery=False)
 
 
 def login(cfg) -> str:
     yt = _service(cfg)
-    ch = yt.channels().list(part="snippet", mine=True).execute()
+    ch = yt.channels().list(part="snippet", mine=True, maxResults=50).execute()
     items = ch.get("items") or []
-    return items[0]["snippet"]["title"] if items else "(no channel found on this account)"
+    if not items:
+        raise RuntimeError("No YouTube channel was found for this Google account.")
+
+    names = [item["snippet"]["title"] for item in items]
+    target_name = str(cfg["youtube"].get("channel_name", "")).strip().lower()
+    target_id = str(cfg["youtube"].get("channel_id", "")).strip()
+
+    selected = None
+    if target_id:
+        selected = next((item for item in items if item["id"] == target_id), None)
+    elif target_name:
+        selected = next((item for item in items if item["snippet"]["title"].strip().lower() == target_name), None)
+
+    if target_name or target_id:
+        if selected is None:
+            raise RuntimeError(
+                f"Configured target channel was not found. Visible channels: {', '.join(names)}. "
+                "Switch the active YouTube channel to Codetones, then connect again."
+            )
+    else:
+        selected = items[0]
+
+    title = selected["snippet"]["title"]
+    channel_id = selected["id"]
+
+    config_path = cfg.path("youtube") if False else None
+    return f"{title} ({channel_id})"
 
 
 def next_slot(cfg, taken: list[str]) -> dt.datetime:
@@ -75,6 +108,20 @@ def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=p
         "status": status,
     }
     yt = _service(cfg)
+
+    target_name = str(cfg["youtube"].get("channel_name", "")).strip().lower()
+    target_id = str(cfg["youtube"].get("channel_id", "")).strip()
+    if target_name or target_id:
+        channel_response = yt.channels().list(part="snippet", mine=True, maxResults=50).execute()
+        channels = channel_response.get("items") or []
+        active = next((item for item in channels if (target_id and item["id"] == target_id) or (target_name and item["snippet"]["title"].strip().lower() == target_name)), None)
+        if active is None:
+            names = [item["snippet"]["title"] for item in channels]
+            raise RuntimeError(
+                f"Target channel not active. Switch YouTube to {cfg['youtube'].get('channel_name') or target_id}, "
+                f"reauthorize, then try again. Visible channels: {', '.join(names) or 'none'}"
+            )
+
     media = MediaFileUpload(str(video), mimetype="video/mp4", chunksize=8 * 1024 * 1024, resumable=True)
     req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
     resp = None

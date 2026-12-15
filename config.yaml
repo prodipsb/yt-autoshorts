@@ -1,57 +1,56 @@
-# autoshorts settings. Secrets (API keys) go in .env, never here.
-
 channel:
-  name: "My Tech Shorts"
-  series_prefix: "INTERVIEW QUESTION"   # pill at the top: "INTERVIEW QUESTION #3"
-  episode_offset: 1                     # you already posted 1 Short by hand, so numbering continues from #2
-
+  name: My Tech Shorts
+  series_prefix: INTERVIEW QUESTION
+  episode_offset: 1
 writer:
-  provider: ollama                      # ollama (free, local) | anthropic (paid API)
+  provider: ollama
   target_seconds: 45
   anthropic:
     model: claude-opus-5-5
-    effort: medium                      # low | medium | high
+    effort: medium
   ollama:
     model: llama3.1:latest
     base_url: http://127.0.0.1:11434
     timeout: 900
-
-tts:                                    # the AI voice
-  provider: kokoro                      # kokoro (free, offline) | edge (free, online) | openai | elevenlabs | silent
+tts:
+  provider: kokoro
   speed: 1.1
   kokoro:
-    voice: am_michael                   # try am_adam, am_onyx, bm_george, af_heart... (python -m autoshorts voices)
+    voice: am_michael
     model_dir: models/kokoro
   edge:
-    voice: en-US-AndrewNeural
-    rate: "+8%"
+    voice: am_michael
+    rate: +8%
   openai:
     model: gpt-4o-mini-tts
     voice: onyx
   elevenlabs:
-    voice_id: ""                        # paste a voice id from: python -m autoshorts voices --tts elevenlabs
+    voice_id: ''
     model_id: eleven_multilingual_v2
-
 video:
   fps: 30
-  crf: 20                               # lower = better quality, bigger file
+  crf: 20
   preset: medium
-  scene_gap: 0.15                       # pause between scenes (seconds)
-  tail: 1.2                             # hold the last frame (seconds)
-
+  scene_gap: 0.15
+  tail: 1.2
 music:
-  file: ""                              # e.g. assets/music/lofi.mp3 (royalty-free only). Auto-ducks under the voice.
-  volume: 0.10
-
+  file: ''
+  volume: 0.1
 output_dir: output
-
-review: true                            # true = nothing is uploaded until you approve it. false = fully automatic.
-
+automation:
+  enabled: false
+  schedule_time: 09:00
+  count: 1
+  auto_publish: false
+review: true
 youtube:
+  channel_name: Codetones
   client_secrets: client_secret.json
   token_file: youtube_token.json
-  category_id: "28"                     # Science & Technology
-  privacy: private                      # used with `upload --now`
-  timezone: Asia/Dhaka                  # your timezone
-  publish_times: ["18:00"]              # daily slots. Add more for 2/day, e.g. ["12:00", "19:00"]
+  category_id: '28'
+  privacy: private
+  timezone: Asia/Dhaka
+  publish_times:
+  - '18:00'
   made_for_kids: false
+  channel_id: UCntloaqyZ7qpQsxVi3_Dnjw

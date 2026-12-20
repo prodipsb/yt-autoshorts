@@ -46,6 +46,7 @@ def new_folder(out_dir: Path, slug: str) -> Path:
 def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None, log=print) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     spec.save(folder / "spec.json")
+    started = time.time()
     vc = cfg["video"]
     from .render.draw import set_family
     set_family(vc.get("font"))
@@ -143,7 +144,7 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     mux(silent, voice, final, cfg, spec)
     silent.unlink(missing_ok=True)
     write_metadata(spec, folder)
-    write_status(folder, status="rendered", video=final.name, duration=round(duration, 1), tts="Your voice" if custom_voice else tts.name)
+    write_status(folder, status="rendered", video=final.name, duration=round(duration, 1), render_seconds=round(time.time() - started, 1), tts="Your voice" if custom_voice else tts.name)
     log(f"  done: {final}")
     return final
 

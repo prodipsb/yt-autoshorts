@@ -50,13 +50,20 @@ def cmd_write(cfg, a):
     from .writer import write_spec
     ep = _episode(cfg)
     print(f"Writing Short #{ep}: {a.topic}")
+    import time as _time
+    t0 = _time.time()
     spec = write_spec(a.topic, cfg, ep, notes=a.notes or "", next_topic=a.next or "", fmt_request=getattr(a, "format", "") or "")
+    from .writer import LAST_USAGE
+    usage = {"write_seconds": round(_time.time() - t0, 1), "writer": LAST_USAGE.get("provider") or cfg["writer"].get("provider"),
+             "target_seconds": int(cfg["writer"].get("target_seconds", 45))}
+    if LAST_USAGE.get("input") is not None:
+        usage.update(tokens_in=LAST_USAGE["input"], tokens_out=LAST_USAGE["output"], writer_model=LAST_USAGE.get("model"))
     from .checks import lint, load_others
     for problem in lint(spec, load_others(cfg.out_dir)):
         print(f"  WARNING: {problem}")
     folder = new_folder(cfg.out_dir, spec.slug())
     spec.save(folder / "spec.json")
-    write_status(folder, status="draft", topic=a.topic, format=spec.format)
+    write_status(folder, status="draft", topic=a.topic, format=spec.format, **usage)
     print(f"  script saved: {folder / 'spec.json'}")
     print(f"  title: {spec.title}")
     for i, s in enumerate(spec.scenes, 1):

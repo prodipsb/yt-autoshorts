@@ -718,6 +718,123 @@ def api_create():
     return jsonify({"job_id": job_id})
 
 
+PRESET_KEYS = {"writer", "format", "tts", "seconds", "music", "volume", "review"}
+
+
+def _presets_file() -> Path:
+    return root() / "presets.json"
+
+
+def _load_presets() -> dict:
+    f = _presets_file()
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except ValueError:
+        return {}
+
+
+@app.get("/api/presets")
+def api_presets():
+    return jsonify(_load_presets().get(current_channel_id(), {}))
+
+
+@app.post("/api/presets")
+def api_save_preset():
+    payload = request.get_json(silent=True) or {}
+    name = str(payload.get("name", "")).strip()[:40]
+    if not name:
+        return jsonify({"error": "Give the preset a name"}), 400
+    values = {k: v for k, v in (payload.get("values") or {}).items() if k in PRESET_KEYS and isinstance(v, (str, int, float, bool))}
+    data = _load_presets()
+    data.setdefault(current_channel_id(), {})[name] = values
+    _presets_file().write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return jsonify(data[current_channel_id()])
+
+
+@app.delete("/api/presets/<name>")
+def api_delete_preset(name: str):
+    data = _load_presets()
+    data.get(current_channel_id(), {}).pop(name, None)
+    _presets_file().write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return jsonify(data.get(current_channel_id(), {}))
+
+
+VOICE_SAMPLE = "Hi there! This is how your Short will sound. Let's learn something new today."
+
+
+@app.post("/api/voice-sample")
+def api_voice_sample():
+    """Synthesize one short line with the chosen provider (cached, so repeat plays cost nothing)."""
+    import hashlib
+    payload = request.get_json(silent=True) or {}
+    cfg = channel_config()
+    provider = str(payload.get("tts") or cfg["tts"].get("provider", "kokoro")).lower()
+    if provider not in ("kokoro", "edge", "openai", "elevenlabs"):
+        return jsonify({"error": "This voice option is silent, so there is nothing to play."}), 400
+    key = hashlib.md5(json.dumps([provider, cfg["tts"].get(provider), cfg["tts"].get("speed"), VOICE_SAMPLE], sort_keys=True, default=str).encode()).hexdigest()[:12]
+    cache = root() / ".voice-cache"
+    cache.mkdir(exist_ok=True)
+    out = cache / f"{provider}-{key}.mp3"
+    if not out.exists():
+        from .tts import get_provider, to_wav
+        try:
+            wav = cache / f"{provider}-{key}.wav"
+            raw = cache / f"{provider}-{key}.raw.wav"
+            get_provider(cfg, provider).synthesize(VOICE_SAMPLE, raw)
+            to_wav(raw, wav)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-b:a", "96k", str(out)], check=True)
+            raw.unlink(missing_ok=True)
+            wav.unlink(missing_ok=True)
+        except Exception as exc:
+            return jsonify({"error": f"Could not make a {provider} sample: {str(exc)[:160]}"}), 500
+    return jsonify({"url": f"/api/voice-sample/{out.name}"})
+
+
+@app.get("/api/voice-sample/<path:filename>")
+def api_voice_sample_file(filename: str):
+    return send_from_directory(root() / ".voice-cache", filename)
+
+
+# $ per million tokens (input, output). Models not listed get no dollar estimate.
+MODEL_PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-opus-5": (5.0, 25.0), "claude-sonnet-5-5": (2.0, 10.0),
+                "claude-sonnet-5": (2.0, 10.0), "claude-fable-5-2": (8.0, 40.0), "claude-haiku-5-5": (0.10, 0.50)}
+
+
+def _median(values):
+    values = sorted(values)
+    return values[len(values) // 2] if values else None
+
+
+@app.get("/api/estimate")
+def api_estimate():
+    """Rough time and cost of one run, from this channel's own past runs when there are any."""
+    cfg = channel_config()
+    seconds = max(10, min(request.args.get("seconds", type=int) or int(cfg["writer"].get("target_seconds", 45)), 180))
+    writer = request.args.get("writer") or cfg["writer"].get("provider", "ollama")
+    tts = request.args.get("tts") or cfg["tts"].get("provider", "kokoro")
+    rows = [read_status(f) for f in all_shorts(cfg.out_dir)]
+    ratios = [r["render_seconds"] / r["duration"] for r in rows if r.get("render_seconds") and r.get("duration")]
+    writes = [r["write_seconds"] for r in rows if r.get("write_seconds") and r.get("writer") == writer]
+    render_ratio = _median(ratios) or 1.5
+    write_s = _median(writes) or (25 if writer == "anthropic" else 60)
+    render_s = render_ratio * seconds
+    out = {"write_s": round(write_s), "render_s": round(render_s), "total_s": round(write_s + render_s),
+           "time_basis": {"renders": len(ratios), "writes": len(writes)}, "cost": None, "tts_note": None}
+    if writer == "anthropic":
+        model = cfg["writer"].get("anthropic", {}).get("model", cfg["writer"].get("model", "claude-opus-5-5"))
+        hist = [r for r in rows if r.get("tokens_out") and r.get("target_seconds")]
+        per_in = _median([r["tokens_in"] / r["target_seconds"] for r in hist]) if hist else None
+        per_out = _median([r["tokens_out"] / r["target_seconds"] for r in hist]) if hist else None
+        tin = (per_in or 90) * seconds  # defaults are a guess: prompt plus example script, structured output with thinking
+        tout = (per_out or 110) * seconds
+        price = MODEL_PRICES.get(model)
+        out["cost"] = {"model": model, "tokens_in": round(tin), "tokens_out": round(tout), "usd": round((tin * price[0] + tout * price[1]) / 1e6, 3) if price else None,
+                       "basis": len(hist)}
+    if tts in ("openai", "elevenlabs"):
+        out["tts_note"] = {"provider": tts, "characters": round(seconds * 2.6 * 6)}
+    return jsonify(out)
+
+
 @app.get("/api/create-options")
 def api_create_options():
     """Choices for the generate dialog: formats, background tracks."""
@@ -822,6 +939,26 @@ def api_add_queue():
     data.setdefault("topics", []).append({"topic": topic, **({"notes": str(payload["notes"])} if payload.get("notes") else {})})
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return jsonify({"saved": True})
+
+
+@app.post("/api/queue/suggest")
+def api_suggest_topics():
+    """Ask the writer for new topic ideas (not saved until the user adds them)."""
+    cfg = channel_config()
+    payload = request.get_json(silent=True) or {}
+    count = max(1, min(int(payload.get("count") or 5), 10))
+    provider = payload.get("writer_provider") or cfg["writer"].get("provider", "ollama")
+    path = cfg.path("topics_file") if cfg.get("topics_file") else root() / "topics.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+    existing = [t.get("topic", "") if isinstance(t, dict) else str(t) for t in (data or {}).get("topics", [])]
+    existing += [read_status(f).get("topic", "") for f in all_shorts(cfg.out_dir)]
+    existing += [s["title"] for s in shorts_data(cfg)]
+    from .writer import suggest_topics
+    try:
+        ideas = suggest_topics(cfg, count, [e for e in dict.fromkeys(existing) if e], str(payload.get("theme", "")).strip()[:200], provider)
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:300]}), 500
+    return jsonify({"suggestions": ideas, "provider": provider})
 
 
 @app.delete("/api/queue/<int:index>")

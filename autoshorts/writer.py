@@ -300,6 +300,9 @@ def _write_spec_ollama(settings: dict, system: str, user: str) -> ShortSpec:
         raise RuntimeError("Ollama returned invalid script JSON. Try again or switch to a larger model.")
 
 
+LAST_USAGE: dict = {}  # tokens and model of the most recent script, read by the CLI to remember real cost
+
+
 def write_spec(topic: str, cfg: dict, episode: int, notes: str = "", next_topic: str = "", fmt_request: str = "") -> ShortSpec:
     """Write the script with the configured provider; if Claude is unusable (no key / no credits), fall back to Ollama."""
     try:
@@ -317,6 +320,7 @@ def _write_spec(topic: str, cfg: dict, episode: int, notes: str = "", next_topic
                 provider_override: str | None = None) -> ShortSpec:
     import anthropic
 
+    LAST_USAGE.clear()
     wc = cfg["writer"]
     provider = provider_override or wc.get("provider", "anthropic")
     seconds = int(wc.get("target_seconds", 45))
@@ -392,6 +396,12 @@ def _write_spec(topic: str, cfg: dict, episode: int, notes: str = "", next_topic
     if resp.stop_reason == "max_tokens":
         raise RuntimeError("Script was cut off (max_tokens). Try again or shorten the topic.")
     spec = resp.parsed_output
+    try:
+        u = resp.usage
+        LAST_USAGE.update(provider="anthropic", model=resp.model, input=int((u.input_tokens or 0) + (getattr(u, "cache_read_input_tokens", 0) or 0)
+                          + (getattr(u, "cache_creation_input_tokens", 0) or 0)), output=int(u.output_tokens or 0))
+    except Exception:
+        pass
     if spec is None:
         raise RuntimeError("Claude returned no structured spec.")
     return finish(ShortSpec.model_validate(spec.model_dump()))
@@ -402,3 +412,68 @@ def save_draft(spec: ShortSpec, folder: Path) -> Path:
     p = folder / "spec.json"
     spec.save(p)
     return p
+
+
+# ------------------------------------------------------------------ topic ideas
+from pydantic import BaseModel as _BM, Field as _F  # noqa: E402
+
+
+class TopicIdea(_BM):
+    topic: str = _F(description="Short, specific video topic, under 70 characters")
+    notes: str = _F(description="One sentence: the angle, a fact or an analogy to use")
+
+
+class TopicIdeas(_BM):
+    topics: list[TopicIdea]
+
+
+def suggest_topics(cfg: dict, count: int, existing: list[str], theme: str = "", provider: str | None = None) -> list[dict]:
+    """Fresh topic ideas that fit the channel and do not repeat anything already made or queued."""
+    wc = cfg["writer"]
+    provider = provider or wc.get("provider", "ollama")
+    ch = cfg["channel"]
+    audience = "young children (ages 2-6), gentle and playful" if ch.get("kids") else "people learning the subject"
+    system = (f"You plan topics for the YouTube Shorts channel '{ch.get('name', '')}' (series: {ch.get('series_prefix', '')}). "
+              f"The audience is {audience}. Each topic becomes one {int(wc.get('target_seconds', 45))}-second vertical video. "
+              "Suggest topics that are specific, can be taught in one short video, and are clearly different from each other.")
+    user = (f"Suggest {count} new topics.\n"
+            + (f"Focus on: {theme}\n" if theme else "")
+            + ("Do NOT repeat or closely overlap any of these existing topics:\n- " + "\n- ".join(existing[:80]) + "\n" if existing else "")
+            + "Return only valid JSON matching the schema.")
+    if provider == "ollama":
+        import requests
+        o = wc.get("ollama", {})
+        try:
+            r = requests.post(f"{o.get('base_url', 'http://127.0.0.1:11434').rstrip('/')}/api/chat", json={
+                "model": o.get("model", "llama3.1:latest"), "stream": False, "format": TopicIdeas.model_json_schema(),
+                "options": {"temperature": 0.9},
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}, timeout=int(o.get("timeout", 900)))
+            r.raise_for_status()
+        except requests.ConnectionError as exc:
+            raise RuntimeError("Ollama is not running. Start it with `ollama serve` and try again.") from exc
+        except requests.Timeout as exc:
+            raise RuntimeError("Ollama took too long. Try again or use a smaller model.") from exc
+        ideas = TopicIdeas.model_validate_json(r.json().get("message", {}).get("content", "{}"))
+    else:
+        import anthropic
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise RuntimeError("Claude is not configured. Add ANTHROPIC_API_KEY to .env, then restart the Studio.")
+        a = wc.get("anthropic", {})
+        kwargs = dict(model=a.get("model", wc.get("model", "claude-opus-5-5")), max_tokens=4000, output_config={"effort": "low"},
+                      system=system, messages=[{"role": "user", "content": user}], output_format=TopicIdeas)
+        client = anthropic.Anthropic()
+        try:
+            resp = client.beta.messages.parse(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs)
+        except anthropic.BadRequestError:
+            resp = client.messages.parse(**kwargs)
+        if resp.stop_reason == "refusal" or resp.parsed_output is None:
+            raise RuntimeError("Claude returned no topic ideas. Try again.")
+        ideas = resp.parsed_output
+    seen = {e.strip().lower() for e in existing}
+    out = []
+    for t in ideas.topics:
+        topic = t.topic.strip().rstrip(".")
+        if topic and topic.lower() not in seen:
+            seen.add(topic.lower())
+            out.append({"topic": topic[:100], "notes": t.notes.strip()})
+    return out[:count]

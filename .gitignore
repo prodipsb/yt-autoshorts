@@ -10,3 +10,4 @@ __pycache__/
 secrets/
 tokens/
 channels.yaml
+.voice-cache/

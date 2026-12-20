@@ -14,7 +14,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 Color = Literal["blue", "green", "purple", "yellow", "red", "grey"]
-VisualType = Literal["title", "chat", "flow", "stat", "list", "versus", "code", "outro"]
+VisualType = Literal["title", "chat", "flow", "stat", "list", "versus", "code", "kids", "animals3d", "compare3d", "cheer3d", "picture", "outro"]
 
 
 class Node(BaseModel):
@@ -36,8 +36,23 @@ class Badge(BaseModel):
     color: Optional[Color] = None
 
 
+class Side(BaseModel):
+    """One half of a compare3d scene (e.g. the BIG animal, or the SMALL one)."""
+    animal: Optional[str] = "lion"
+    obj: Optional[str] = None
+    label: str = Field(description="Big word shown under it, e.g. BIG")
+    scale: float = 1.0
+    tint: Optional[str] = None
+    z: float = 0.0
+    lift: float = 0.0
+    speed: float = 1.0
+    mood: Optional[Literal["happy", "sad"]] = None
+
+
 class Visual(BaseModel):
     type: VisualType
+    background: Optional[str] = Field(None, description="Optional local image path for a real-world or atmospheric scene background")
+    background_opacity: float = Field(0.35, ge=0.0, le=1.0)
     # title
     title: Optional[str] = None
     subtitle: Optional[str] = None
@@ -67,12 +82,43 @@ class Visual(BaseModel):
     left_items: Optional[List[str]] = None
     right_items: Optional[List[str]] = None
     code: Optional[str] = None
+    # kids animation
+    character: Optional[Literal["boy", "girl"]] = None
+    character_action: Optional[Literal["wave", "jump", "point", "clap", "dance", "think"]] = None
+    prop: Optional[str] = None
+    prop_color: Optional[Color] = None
+    # animals3d: a real 3D-rendered jungle scene with `count` animals popping in one by one
+    animal: Optional[Literal["elephant", "monkey", "lion", "giraffe", "zebra", "parrot", "tiger", "panda", "bear", "frog"]] = None
+    count: Optional[int] = Field(None, ge=1, le=10, description="How many animals to show (1-10)")
+    obj: Optional[Literal["ball", "apple", "sun", "leaf", "carrot", "grapes", "flower", "cloud", "egg", "cube", "door", "window", "wheel", "triangle", "star"]] = Field(None, description="animals3d: show this 3D object instead of an animal (for colors, shapes, food, nature topics)")
+    scale: Optional[float] = Field(None, ge=0.3, le=1.6, description="animals3d: size multiplier, e.g. 1.5 = big, 0.5 = small (for opposites: big/small, tall/short)")
+    tint: Optional[str] = Field(None, description="animals3d: paint the animals this color (red, blue, yellow, green, orange, purple, pink, brown, white)")
+    show_number: Optional[bool] = Field(None, description="animals3d: show the big counting badge (only for counting scenes)")
+    icons: Optional[List[str]] = Field(None, description="picture: 1-2 picture names from the icon catalog (eye, ear, rainbow, strawberry...) shown big and bouncing")
+    sides: Optional[List[Side]] = Field(None, description="compare3d: two (or three) things shown side by side")
     # outro
     cta: Optional[str] = None
 
 
+class AudioTrack(BaseModel):
+    file: Optional[str] = None
+    volume: float = Field(0.1, ge=0.0, le=1.0)
+
+
+class VoiceTrack(BaseModel):
+    file: Optional[str] = None
+
+
+class CaptionStyle(BaseModel):
+    visible: bool = True
+    position: Literal["top", "center", "bottom"] = "bottom"
+    size: Literal["small", "medium", "large"] = "medium"
+    highlight_color: Literal["yellow", "green", "blue", "red", "white"] = "yellow"
+
+
 class Scene(BaseModel):
     narration: str = Field(description="What the voice says. Wrap 1-3 key words in *stars* to highlight them in captions.")
+    caption: Optional[str] = Field(None, description="Optional screen-caption text, separate from narration")
     visual: Visual
 
 
@@ -83,6 +129,10 @@ class ShortSpec(BaseModel):
     series: str = Field(description="Small pill label at the top, e.g. 'INTERVIEW QUESTION #2'")
     headline: str = Field(description="Persistent headline under the pill, under 28 characters")
     pinned_comment: Optional[str] = None
+    format: Optional[str] = Field(None, description="Leave empty; set by the studio (lesson, song, story, quiz, counting, action)")
+    captions: CaptionStyle = Field(default_factory=CaptionStyle)
+    audio: AudioTrack = Field(default_factory=AudioTrack)
+    voice: VoiceTrack = Field(default_factory=VoiceTrack)
     scenes: List[Scene]
 
     # ---- helpers -------------------------------------------------------

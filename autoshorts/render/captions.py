@@ -72,11 +72,25 @@ def paginate(words: List[CapWord], d) -> List[Page]:
     return out
 
 
-def draw_captions(d, pages: List[Page], t: float):
+def draw_captions(d, pages: List[Page], t: float, style=None):
+    style = style or {}
+    if isinstance(style, object) and hasattr(style, "visible"):
+        if not style.visible:
+            return
+        position = style.position
+        size = style.size
+        highlight = style.highlight_color
+    else:
+        if not style.get("visible", True):
+            return
+        position = style.get("position", "bottom")
+        size = style.get("size", "medium")
+        highlight = style.get("highlight_color", "yellow")
     page = next((p for p in pages if p.start - 0.05 <= t < p.end), None)
     if page is None:
         return
-    fnt = font(FONT_W, FONT_S)
+    font_size = {"small": 56, "medium": 68, "large": 82}[size]
+    fnt = font(FONT_W, font_size)
     k = prog(t, page.start - 0.05, page.start + 0.15)
     # split into at most 2 lines
     lines, cur = [], []
@@ -87,8 +101,9 @@ def draw_captions(d, pages: List[Page], t: float):
             cur = []
         cur.append(w)
     lines.append(cur)
-    lh = 92
-    y0 = CAP_Y + int((1 - k) * 30)
+    lh = {"small": 76, "medium": 92, "large": 108}[size]
+    cap_y = {"top": 480, "center": 980, "bottom": CAP_Y}[position]
+    y0 = cap_y + int((1 - k) * 30)
     space = d.textlength(" ", font=fnt)
     spoken = [w for w in page.words if w.start <= t]
     current = spoken[-1] if spoken and t < spoken[-1].end + 0.4 else None
@@ -99,11 +114,13 @@ def draw_captions(d, pages: List[Page], t: float):
         for w in ln:
             tw = d.textlength(w.text, font=fnt)
             active = w is current
+            colors = {"yellow": YEL, "green": (78, 205, 167), "blue": (94, 147, 255), "red": (255, 105, 115), "white": WHITE}
+            active_color = colors[highlight]
             if active:
-                d.rounded_rectangle((x - 12, y - 6, x + tw + 12, y + 82), 16, fill=YEL)
+                d.rounded_rectangle((x - 12, y - 6, x + tw + 12, y + int(font_size * 1.2)), 16, fill=active_color)
                 fill = DARK
             else:
-                fill = mix(BG, YEL if w.emph else WHITE, k)
+                fill = mix(BG, active_color if w.emph else WHITE, k)
             # dark outline keeps captions readable over anything
             if not active:
                 d.text((x, y), w.text, font=fnt, fill=fill, stroke_width=6, stroke_fill=(0, 0, 0))

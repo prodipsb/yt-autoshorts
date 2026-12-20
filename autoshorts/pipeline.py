@@ -47,25 +47,59 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     folder.mkdir(parents=True, exist_ok=True)
     spec.save(folder / "spec.json")
     vc = cfg["video"]
+    from .render.draw import set_family
+    set_family(vc.get("font"))
     tts = get_provider(cfg, tts_name)
     adir = folder / "audio"
     adir.mkdir(exist_ok=True)
 
-    # 1. voice, scene by scene
-    log(f"  voice: {tts.name}")
+    # 1. voice, scene by scene or from one custom recording
     slots, words, clips = [], [], []
     cursor = LEAD_IN
-    for i, sc in enumerate(spec.scenes):
-        raw = adir / f"scene_{i:02d}.raw.wav"
-        sp = tts.synthesize(plain(sc.narration), raw)
-        wav = adir / f"scene_{i:02d}.wav"
-        to_wav(raw, wav)
-        raw.unlink(missing_ok=True)
-        clips.append((cursor, wav))
-        words += build_words(sc.narration, sp.words, cursor, i)
-        slots.append(Slot(cursor, cursor + sp.duration + vc["scene_gap"], sc.visual))
-        cursor += sp.duration + vc["scene_gap"]
-        log(f"    scene {i + 1}/{len(spec.scenes)}: {sp.duration:.1f}s")
+    custom_voice = spec.voice.file if spec.voice.file else None
+    if custom_voice:
+        from .config import ROOT
+        source = Path(custom_voice) if Path(custom_voice).is_absolute() else ROOT / custom_voice
+        if not source.is_file():
+            raise RuntimeError(f"Custom voice file not found: {source}")
+        voice = folder / "voice.wav"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(source), "-ar", "48000", "-ac", "1", str(voice)], check=True)
+        data, sr = sf.read(str(voice), dtype="float32")
+        voice_duration = len(data) / sr
+        log(f"  voice: your recording ({voice_duration:.1f}s)")
+        weights = [max(1, len(plain(sc.narration).split())) for sc in spec.scenes]
+        available = max(voice_duration - vc["scene_gap"] * max(0, len(weights) - 1), 0.1)
+        weighted_total = sum(weights)
+        cursor = LEAD_IN
+        for i, sc in enumerate(spec.scenes):
+            scene_duration = available * weights[i] / weighted_total
+            caption_text = sc.caption or sc.narration
+            from .tts import estimate_words
+            caption_timing = estimate_words(plain(caption_text), scene_duration)
+            words += build_words(caption_text, caption_timing, cursor, i)
+            slots.append(Slot(cursor, cursor + scene_duration + vc["scene_gap"], sc.visual))
+            cursor += scene_duration + vc["scene_gap"]
+            log(f"    scene {i + 1}/{len(spec.scenes)}: {scene_duration:.1f}s")
+        duration = max(cursor, voice_duration + LEAD_IN) + vc["tail"]
+    else:
+        log(f"  voice: {tts.name}")
+        for i, sc in enumerate(spec.scenes):
+            raw = adir / f"scene_{i:02d}.raw.wav"
+            sp = tts.synthesize(plain(sc.narration), raw)
+            wav = adir / f"scene_{i:02d}.wav"
+            to_wav(raw, wav)
+            raw.unlink(missing_ok=True)
+            clips.append((cursor, wav))
+            caption_text = sc.caption or sc.narration
+            caption_timing = sp.words
+            if sc.caption:
+                from .tts import estimate_words
+                caption_timing = estimate_words(plain(caption_text), sp.duration)
+            words += build_words(caption_text, caption_timing, cursor, i)
+            slots.append(Slot(cursor, cursor + sp.duration + vc["scene_gap"], sc.visual))
+            cursor += sp.duration + vc["scene_gap"]
+            log(f"    scene {i + 1}/{len(spec.scenes)}: {sp.duration:.1f}s")
+        duration = cursor + vc["tail"]
     duration = cursor + vc["tail"]
     slots[0].start = 0.0
     for a, b in zip(slots, slots[1:]):
@@ -75,12 +109,20 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     # 2. one continuous voice track
     sr = 48000
     track = np.zeros(int(duration * sr) + sr, dtype=np.float32)
+    from .sfx import mix_into
+    mix_into(track, [sl.start for sl in slots], cfg)
+    if custom_voice:
+        voice_data, _ = sf.read(str(voice), dtype="float32")
+        i0 = int(LEAD_IN * sr)
+        track[i0:i0 + len(voice_data)] += voice_data[: len(track) - i0]
+        sf.write(str(voice), track[: int(duration * sr)], sr)
     for start, wav in clips:
         data, _ = sf.read(str(wav), dtype="float32")
         i0 = int(start * sr)
         track[i0:i0 + len(data)] += data[: len(track) - i0]
-    voice = folder / "voice.wav"
-    sf.write(str(voice), track[: int(duration * sr)], sr)
+    if not custom_voice:
+        voice = folder / "voice.wav"
+        sf.write(str(voice), track[: int(duration * sr)], sr)
 
     # 3. frames
     from PIL import ImageDraw
@@ -90,25 +132,29 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     log(f"  video: {duration:.1f}s, {len(spec.scenes)} scenes")
     silent = folder / "video_silent.mp4"
     render(tl, silent, fps=vc["fps"], crf=vc["crf"], preset=vc["preset"], log=log)
-    tl.frame(min(1.6, duration / 2)).convert("RGB").save(folder / "thumbnail.jpg", quality=90)
+    frame_thumb = tl.frame(min(1.6, duration / 2)).convert("RGB")
+    frame_thumb.save(folder / "thumbnail.auto.jpg", quality=90)
+    if not read_status(folder).get("thumbnail_custom"):  # a thumbnail you picked or uploaded survives re-rendering
+        frame_thumb.save(folder / "thumbnail.jpg", quality=90)
 
     # 4. mix + mux
     final = folder / f"{spec.slug()}.mp4"
-    mux(silent, voice, final, cfg)
+    log("  mixing audio")
+    mux(silent, voice, final, cfg, spec)
     silent.unlink(missing_ok=True)
     write_metadata(spec, folder)
-    write_status(folder, status="rendered", video=final.name, duration=round(duration, 1), tts=tts.name)
+    write_status(folder, status="rendered", video=final.name, duration=round(duration, 1), tts="Your voice" if custom_voice else tts.name)
     log(f"  done: {final}")
     return final
 
 
-def mux(video: Path, voice: Path, out: Path, cfg: dict) -> None:
+def mux(video: Path, voice: Path, out: Path, cfg: dict, spec: ShortSpec | None = None) -> None:
     from .config import ROOT
-    music = cfg["music"].get("file") or ""
+    music = spec.audio.file if spec and spec.audio.file else cfg["music"].get("file") or ""
     mpath = Path(music) if Path(music).is_absolute() else ROOT / music
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-i", str(voice)]
     if music and mpath.is_file():
-        vol = float(cfg["music"].get("volume", 0.1))
+        vol = float(spec.audio.volume) if spec and spec.audio.file else float(cfg["music"].get("volume", 0.1))
         cmd += ["-stream_loop", "-1", "-i", str(mpath), "-filter_complex",
                 f"[2:a]volume={vol}[m];[1:a]asplit[v1][v2];"
                 "[m][v2]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=350[md];"

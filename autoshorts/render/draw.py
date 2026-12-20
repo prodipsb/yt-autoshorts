@@ -27,8 +27,28 @@ def col(name, default="blue"):
     return COLORS.get(name or default, COLORS[default])
 
 
-@lru_cache(maxsize=None)
+FAMILY = "Inter"
+_WGHT = {"Medium": 500, "SemiBold": 600, "Bold": 700, "ExtraBold": 700, "Black": 700}
+
+
+def set_family(name: str | None) -> None:
+    """Use a friendlier downloaded font (Fredoka, Baloo2, Nunito, Quicksand) if its file exists."""
+    global FAMILY
+    FAMILY = name if name and (ASSETS / "fonts" / f"{name}.ttf").exists() else "Inter"
+    font.cache_clear()
+
+
+@lru_cache(maxsize=256)
 def font(weight: str, size: int) -> ImageFont.FreeTypeFont:
+    if FAMILY != "Inter":
+        f = ImageFont.truetype(str(ASSETS / "fonts" / f"{FAMILY}.ttf"), size)
+        try:
+            axes = f.get_variation_axes()
+            vals = [(_WGHT.get(weight, 700) if "eight" in str(a.get("name")) else a["default"]) for a in axes]
+            f.set_variation_by_axes(vals)
+        except Exception:
+            pass
+        return f
     return ImageFont.truetype(str(ASSETS / "fonts" / f"Inter-{weight}.otf"), size)
 
 

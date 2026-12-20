@@ -31,12 +31,14 @@ def _service(cfg):
             if not secrets.exists():
                 raise RuntimeError(f"Missing {secrets.name}. Follow 'Connect YouTube' in README.md.")
             flow = InstalledAppFlow.from_client_secrets_file(str(secrets), SCOPES)
+            channel_name = yc.get("channel_name") or yc.get("channel_id") or "this channel"
             creds = flow.run_local_server(
                 port=0,
-                authorization_prompt_message="Authorize YouTube for the Codetones channel.",
+                authorization_prompt_message=f"Authorize YouTube for {channel_name}.",
                 open_browser=True,
                 prompt="select_account consent",
                 include_granted_scopes="true",
+                timeout_seconds=300,
             )
         token.write_text(creds.to_json(), encoding="utf-8")
     return build("youtube", "v3", credentials=creds, cache_discovery=False)
@@ -92,12 +94,12 @@ def next_slot(cfg, taken: list[str]) -> dt.datetime:
     raise RuntimeError("No free publish slot found")
 
 
-def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=print) -> str:
+def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=print, privacy: str | None = None) -> str:
     from googleapiclient.http import MediaFileUpload
 
     meta = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
     yc = cfg["youtube"]
-    status = {"privacyStatus": yc.get("privacy", "private"),
+    status = {"privacyStatus": privacy or yc.get("privacy", "private"),
               "selfDeclaredMadeForKids": bool(yc.get("made_for_kids", False))}
     if publish_at is not None:
         status["privacyStatus"] = "private"  # required by YouTube for scheduled videos
@@ -130,6 +132,13 @@ def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=p
         if st:
             log(f"    uploaded {int(st.progress() * 100)}%")
     vid = resp["id"]
+    thumb = folder / "thumbnail.jpg"
+    if thumb.exists():
+        try:
+            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
+            log("    thumbnail set")
+        except Exception as e:  # custom thumbnails need a verified channel
+            log(f"    could not set thumbnail: {e}")
     if meta.get("pinned_comment"):
         try:
             yt.commentThreads().insert(part="snippet", body={"snippet": {

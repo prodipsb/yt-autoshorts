@@ -95,10 +95,10 @@ For the most human voice use ElevenLabs: put `ELEVENLABS_API_KEY` in `.env`, run
 ## 4. Connect YouTube (one time)
 
 1. Go to console.cloud.google.com, create a project, and enable **YouTube Data API v3**.
-2. **OAuth consent screen**: External, add your own Google account as a test user.
+2. **OAuth consent screen**: External. If the app is in Testing mode, add every Gmail account that will connect as a Test user. An account not listed as a test user will show `Error 403: access_denied`.
 3. **Credentials → Create credentials → OAuth client ID → Desktop app**. Download the JSON,
    rename it `client_secret.json` and put it in this folder.
-4. Run `python -m autoshorts youtube-login`, sign in with the account that owns the channel, and allow access.
+4. Run `python -m autoshorts youtube-login`, sign in with the account that owns the channel, and allow access. For a channel on another Gmail account, create its separate channel profile first, upload that Gmail's Google OAuth JSON, then connect it.
 
 Set `youtube.timezone` and `youtube.publish_times` in `config.yaml`. Then:
 
@@ -130,6 +130,22 @@ Add topics to `topics.yaml`, then schedule `run` once a day:
 
 With `review: true` (recommended at first) you get new videos each morning to approve.
 With `review: false` they are also uploaded and scheduled automatically.
+
+## Keeping videos original (monetization-safe)
+
+YouTube demonetizes template-made, near-identical videos ("inauthentic content"). This studio helps you avoid that:
+
+- **Formats** - every script is written in a different structure: `lesson`, `song`, `story`, `quiz`, `counting`, `action`.
+  `writer.format: auto` rotates to the least-used one; force one with `--format song` or `format: quiz` on a topic in topics.yaml.
+- **Check before you publish** - `python -m autoshorts check <name>` flags narration too similar to earlier videos, duplicate titles,
+  samey visuals, and (via your writer model) wrong facts or words the voice may mispronounce. Failed videos are skipped by `publish`.
+- **Pacing** - `automation.max_per_day` (default 2) caps uploads per day.
+- **Your own voice** - record narration yourself and set `voice.file` in spec.json; a human voice is the strongest originality signal.
+- **Original music** - `python -m autoshorts music` composes royalty-free tracks you own (assets/music/original-*.mp3).
+- **Free resources** - `python tools/fetch_assets.py` downloads CC0/public-domain music, sound effects, backgrounds and
+  OFL kid-friendly fonts (Fredoka, Baloo 2, Nunito, Quicksand). Licenses are logged in assets/CREDITS.json.
+  Set `video.font` in config.yaml to pick the caption font.
+- Kids content must be uploaded as **Made for Kids** (set `youtube.made_for_kids: true`).
 
 ## How it is built
 

@@ -1,0 +1,156 @@
+{
+  "title": "Learn Numbers 1-10 with Dancing Jungle Animals 🐘",
+  "description": "Count to ten with our 3D jungle friends! Elephant, monkeys, lions, giraffes and more help kids learn numbers 1 to 10.\n\n#shorts #KidsLearning #NumbersForKids #Preschool #JungleAnimals #ABCMelodyWorld",
+  "tags": [
+    "kids learning",
+    "numbers for kids",
+    "counting 1 to 10",
+    "preschool",
+    "jungle animals",
+    "3d animation",
+    "abc melody world"
+  ],
+  "series": "EDUCATIONAL #3",
+  "headline": "Count 1 to 10: Jungle!",
+  "captions": {
+    "visible": true,
+    "position": "bottom",
+    "size": "medium",
+    "highlight_color": "yellow"
+  },
+  "audio": {
+    "volume": 0.1
+  },
+  "voice": {},
+  "scenes": [
+    {
+      "narration": "Can you *count* to ten with our jungle friends?",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "Count with me!",
+        "animal": "parrot",
+        "count": 1
+      }
+    },
+    {
+      "narration": "One *elephant!* One, one, one. Big gray elephant!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "1 Elephan",
+        "animal": "elephant",
+        "count": 1
+      }
+    },
+    {
+      "narration": "Two *monkeys!* Two, two, two. Jumping monkeys!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "2 Monkeys",
+        "animal": "monkey",
+        "count": 2
+      }
+    },
+    {
+      "narration": "Three *lions!* Three, three, three. Roar, roar, roar!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "3 Lions",
+        "animal": "lion",
+        "count": 3
+      }
+    },
+    {
+      "narration": "Four *giraffes!* Four, four, four. Tall giraffes!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "4 Giraffes",
+        "animal": "giraffe",
+        "count": 4
+      }
+    },
+    {
+      "narration": "Five *zebras!* Five, five, five. Stripy zebras!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "5 Zebras",
+        "animal": "zebra",
+        "count": 5
+      }
+    },
+    {
+      "narration": "Six *parrots!* Six, six, six. Colorful parrots!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "6 Parrots",
+        "animal": "parrot",
+        "count": 6
+      }
+    },
+    {
+      "narration": "Seven *tigers!* Seven, seven, seven. Happy tigers!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "7 Tigers",
+        "animal": "tiger",
+        "count": 7
+      }
+    },
+    {
+      "narration": "Eight *pandas!* Eight, eight, eight. Cuddly pandas!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "8 Pandas",
+        "animal": "panda",
+        "count": 8
+      }
+    },
+    {
+      "narration": "Nine *bears!* Nine, nine, nine. Dancing bears!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "9 Bears",
+        "animal": "bear",
+        "count": 9
+      }
+    },
+    {
+      "narration": "Ten *frogs!* Ten, ten, ten. Hop, hop, hop!",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "10 Frogs",
+        "animal": "frog",
+        "count": 10
+      }
+    },
+    {
+      "narration": "Clap along! One, two, three, *you can learn with me!*",
+      "visual": {
+        "type": "animals3d",
+        "background_opacity": 0.35,
+        "heading": "Clap along!",
+        "animal": "elephant",
+        "count": 3
+      }
+    },
+    {
+      "narration": "Dance, count, and learn with ABC Melody World!",
+      "visual": {
+        "type": "outro",
+        "background_opacity": 0.35,
+        "title": "Great counting!",
+        "cta": "Follow ABC Melody World!"
+      }
+    }
+  ]
+}

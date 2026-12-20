@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 
 DEFAULTS: dict[str, Any] = {
+    "active_channel_id": "default",
     "channel": {"name": "My Channel", "series_prefix": "INTERVIEW QUESTION", "language": "en"},
     "writer": {
         "provider": "ollama",
@@ -77,6 +78,66 @@ class Config(dict):
         d = self.path("output_dir")
         d.mkdir(parents=True, exist_ok=True)
         return d
+
+
+def channels_path() -> Path:
+    return ROOT / "channels.yaml"
+
+
+def load_channel_registry() -> dict:
+    path = channels_path()
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
+    if isinstance(data, dict) and data.get("channels"):
+        return data
+
+    base = load()
+    youtube = base["youtube"]
+    default_id = "default"
+    profile = {
+        "id": default_id,
+        "name": base["channel"].get("name", "My Channel"),
+        "gmail": "",
+        "youtube_channel_id": youtube.get("channel_id", ""),
+        "youtube_channel_name": youtube.get("channel_name", ""),
+        "client_secrets": youtube.get("client_secrets", "client_secret.json"),
+        "token_file": youtube.get("token_file", "youtube_token.json"),
+        "output_dir": base.get("output_dir", "output"),
+        "topics_file": "topics.yaml",
+        "settings": dict(base),
+    }
+    data = {"active_channel_id": default_id, "channels": [profile]}
+    save_channel_registry(data)
+    return data
+
+
+def save_channel_registry(data: dict) -> dict:
+    channels_path().write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return data
+
+
+def load_for_channel(channel_id: str | None = None, config_file: str | None = None) -> Config:
+    base = load(config_file)
+    registry = load_channel_registry()
+    active_id = channel_id or registry.get("active_channel_id", "default")
+    profiles = registry.get("channels", [])
+    profile = next((item for item in profiles if item.get("id") == active_id), None)
+    if not profile:
+        profile = profiles[0] if profiles else None
+    if not profile:
+        return base
+
+    settings = _merge(base, profile.get("settings", {}))
+    settings["active_channel_id"] = profile["id"]
+    settings["output_dir"] = profile.get("output_dir", settings.get("output_dir", "output"))
+    settings["topics_file"] = profile.get("topics_file", "topics.yaml")
+    settings["youtube"] = _merge(settings["youtube"], {
+        "channel_name": profile.get("youtube_channel_name", settings["youtube"].get("channel_name", "")),
+        "channel_id": profile.get("youtube_channel_id", settings["youtube"].get("channel_id", "")),
+        "client_secrets": profile.get("client_secrets", settings["youtube"].get("client_secrets", "client_secret.json")),
+        "token_file": profile.get("token_file", settings["youtube"].get("token_file", "youtube_token.json")),
+    })
+    settings["channel"] = _merge(settings["channel"], {"name": profile.get("name", settings["channel"].get("name", "My Channel"))})
+    return Config(settings)
 
 
 def load(config_file: str | None = None) -> Config:

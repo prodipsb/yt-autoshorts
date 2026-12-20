@@ -6,3 +6,7 @@ output/
 __pycache__/
 *.pyc
 .venv/
+
+secrets/
+tokens/
+channels.yaml

@@ -1,0 +1,931 @@
+[
+ {
+  "file": "fonts/Fredoka.ttf",
+  "source": "https://github.com/google/fonts",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "file": "fonts/Baloo2.ttf",
+  "source": "https://github.com/google/fonts",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "file": "fonts/Nunito.ttf",
+  "source": "https://github.com/google/fonts",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "file": "fonts/Quicksand.ttf",
+  "source": "https://github.com/google/fonts",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "file": "music/town-theme-rpg.mp3",
+  "source": "https://opengameart.org/content/town-theme-rpg",
+  "license": "CC0",
+  "title": "Town Theme RPG"
+ },
+ {
+  "file": "music/enchanted-tiki-86.mp3",
+  "source": "https://opengameart.org/content/enchanted-tiki-86",
+  "license": "CC0",
+  "title": "Enchanted Tiki 86"
+ },
+ {
+  "file": "music/happy-lullaby-song17.mp3",
+  "source": "https://opengameart.org/content/happy-lullaby-song17",
+  "license": "CC0",
+  "title": "Happy Lullaby (song17)"
+ },
+ {
+  "file": "music/happy-adventure-loop.mp3",
+  "source": "https://opengameart.org/content/happy-adventure-loop",
+  "license": "CC0",
+  "title": "Happy Adventure (Loop)"
+ },
+ {
+  "file": "music/shop-theme.mp3",
+  "source": "https://opengameart.org/content/shop-theme",
+  "license": "CC0",
+  "title": "Shop Theme"
+ },
+ {
+  "file": "music/summer-park-8bit-tune-loop.mp3",
+  "source": "https://opengameart.org/content/summer-park-8bit-tune-loop",
+  "license": "CC0",
+  "title": "Summer Park - 8bit tune (loop)"
+ },
+ {
+  "file": "music/apple-cider.mp3",
+  "source": "https://opengameart.org/content/apple-cider",
+  "license": "CC0",
+  "title": "Apple Cider"
+ },
+ {
+  "file": "sfx/bubbles-pop.ogg",
+  "source": "https://opengameart.org/content/bubbles-pop",
+  "license": "CC0",
+  "title": "bubbles 'pop'"
+ },
+ {
+  "file": "sfx/random-sfx.mp3",
+  "source": "https://opengameart.org/content/random-sfx",
+  "license": "CC0",
+  "title": "Random SFX"
+ },
+ {
+  "file": "sfx/3-pop-sounds.ogg",
+  "source": "https://opengameart.org/content/3-pop-sounds",
+  "license": "CC0",
+  "title": "3 Pop Sounds"
+ },
+ {
+  "file": "sfx/pop-sounds.ogg",
+  "source": "https://opengameart.org/content/pop-sounds",
+  "license": "CC0",
+  "title": "Pop sounds"
+ },
+ {
+  "file": "sfx/58-random-sound-effects.ogg",
+  "source": "https://opengameart.org/content/58-random-sound-effects",
+  "license": "CC0",
+  "title": "58 Random Sound Effects"
+ },
+ {
+  "file": "sfx/balloon-sounds.ogg",
+  "source": "https://opengameart.org/content/balloon-sounds",
+  "license": "CC0",
+  "title": "Balloon Sounds"
+ },
+ {
+  "file": "sfx/pop-effect-sounds.ogg",
+  "source": "https://opengameart.org/content/pop-effect-sounds",
+  "license": "CC0",
+  "title": "Pop effect sounds"
+ },
+ {
+  "file": "sfx/pop.mp3",
+  "source": "https://opengameart.org/content/pop",
+  "license": "CC0",
+  "title": "pop!"
+ },
+ {
+  "file": "sfx/pop-sounds-0.wav",
+  "source": "https://opengameart.org/content/pop-sounds-0",
+  "license": "CC0",
+  "title": "Pop sounds"
+ },
+ {
+  "file": "sfx/a-slide-pop-sound.mp3",
+  "source": "https://opengameart.org/content/a-slide-pop-sound",
+  "license": "CC0",
+  "title": "A Slide Pop Sound"
+ },
+ {
+  "file": "sfx/level-up-power-up-coin-get-13-sounds.mp3",
+  "source": "https://opengameart.org/content/level-up-power-up-coin-get-13-sounds",
+  "license": "CC0",
+  "title": "Level up, power up, Coin get (13 Sounds)"
+ },
+ {
+  "file": "sfx/completion-sound.mp3",
+  "source": "https://opengameart.org/content/completion-sound",
+  "license": "CC0",
+  "title": "Completion sound."
+ },
+ {
+  "file": "sfx/bell-arpeggio-24.mp3",
+  "source": "https://opengameart.org/content/bell-arpeggio-24",
+  "license": "CC0",
+  "title": "Bell Arpeggio 24"
+ },
+ {
+  "file": "sfx/pleasing-bell-sound-effect.ogg",
+  "source": "https://opengameart.org/content/pleasing-bell-sound-effect",
+  "license": "CC0",
+  "title": "Pleasing Bell Sound Effect"
+ },
+ {
+  "file": "sfx/6-user-interface-ding-clicks.mp3",
+  "source": "https://opengameart.org/content/6-user-interface-ding-clicks",
+  "license": "CC0",
+  "title": "6 user interface ding clicks"
+ },
+ {
+  "file": "sfx/bell-dingschimes.wav",
+  "source": "https://opengameart.org/content/bell-dingschimes",
+  "license": "CC0",
+  "title": "Bell dings/chimes"
+ },
+ {
+  "file": "sfx/elevator-ding.ogg",
+  "source": "https://opengameart.org/content/elevator-ding",
+  "license": "CC0",
+  "title": "Elevator ding"
+ },
+ {
+  "file": "backgrounds/forest-1.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Forest_Path_Sunset.jpg",
+  "license": "CC0",
+  "author": "44833 from Pixabay"
+ },
+ {
+  "file": "backgrounds/garden-1.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Flower_Garden_Kromeriz.jpg",
+  "license": "Public domain",
+  "author": "P.matel "
+ },
+ {
+  "file": "backgrounds/garden-2.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Flower_garden_Hopewell_Furnace.jpg",
+  "license": "CC0",
+  "author": "89Traveler"
+ },
+ {
+  "file": "backgrounds/beach-2.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Ginowan_Tropical_Beach.JPG",
+  "license": "Public domain",
+  "author": "Abasaa"
+ },
+ {
+  "file": "backgrounds/beach-3.jpg",
+  "source": "https://commons.wikimedia.org/wiki/File:Parasols,_Evening,_Beach,_Rincon_de_la_Victoria,_Andalusia,_Spain.jpg",
+  "license": "CC0",
+  "author": "Jebulon"
+ },
+ {
+  "file": "icons/eye.png",
+  "source": "https://openmoji.org (U+1F441)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/ear.png",
+  "source": "https://openmoji.org (U+1F442)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/nose.png",
+  "source": "https://openmoji.org (U+1F443)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/tongue.png",
+  "source": "https://openmoji.org (U+1F445)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/mouth.png",
+  "source": "https://openmoji.org (U+1F444)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/hand.png",
+  "source": "https://openmoji.org (U+270B)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/foot.png",
+  "source": "https://openmoji.org (U+1F9B6)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/brain.png",
+  "source": "https://openmoji.org (U+1F9E0)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/tooth.png",
+  "source": "https://openmoji.org (U+1F9B7)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/muscle.png",
+  "source": "https://openmoji.org (U+1F4AA)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/clap.png",
+  "source": "https://openmoji.org (U+1F44F)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/wave.png",
+  "source": "https://openmoji.org (U+1F44B)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/heart.png",
+  "source": "https://openmoji.org (U+2764)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/baby.png",
+  "source": "https://openmoji.org (U+1F476)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/family.png",
+  "source": "https://openmoji.org (U+1F46A)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/smile.png",
+  "source": "https://openmoji.org (U+1F60A)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/sleep.png",
+  "source": "https://openmoji.org (U+1F634)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bed.png",
+  "source": "https://openmoji.org (U+1F6CF)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/music.png",
+  "source": "https://openmoji.org (U+1F3B5)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/drum.png",
+  "source": "https://openmoji.org (U+1F941)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/guitar.png",
+  "source": "https://openmoji.org (U+1F3B8)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/piano.png",
+  "source": "https://openmoji.org (U+1F3B9)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/trumpet.png",
+  "source": "https://openmoji.org (U+1F3BA)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bell.png",
+  "source": "https://openmoji.org (U+1F514)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/microphone.png",
+  "source": "https://openmoji.org (U+1F3A4)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/rainbow.png",
+  "source": "https://openmoji.org (U+1F308)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/sun.png",
+  "source": "https://openmoji.org (U+2600)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/moon.png",
+  "source": "https://openmoji.org (U+1F319)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/star.png",
+  "source": "https://openmoji.org (U+2B50)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/cloud.png",
+  "source": "https://openmoji.org (U+2601)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/rain.png",
+  "source": "https://openmoji.org (U+1F327)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/snow.png",
+  "source": "https://openmoji.org (U+2744)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/fire.png",
+  "source": "https://openmoji.org (U+1F525)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/ice.png",
+  "source": "https://openmoji.org (U+1F9CA)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/water.png",
+  "source": "https://openmoji.org (U+1F4A7)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/wind.png",
+  "source": "https://openmoji.org (U+1F4A8)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/lightning.png",
+  "source": "https://openmoji.org (U+26A1)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/flower.png",
+  "source": "https://openmoji.org (U+1F338)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/rose.png",
+  "source": "https://openmoji.org (U+1F339)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/tree.png",
+  "source": "https://openmoji.org (U+1F333)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/leaf.png",
+  "source": "https://openmoji.org (U+1F343)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/mountain.png",
+  "source": "https://openmoji.org (U+26F0)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/earth.png",
+  "source": "https://openmoji.org (U+1F30D)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/ocean.png",
+  "source": "https://openmoji.org (U+1F30A)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/rocket.png",
+  "source": "https://openmoji.org (U+1F680)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/dog.png",
+  "source": "https://openmoji.org (U+1F415)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/cat.png",
+  "source": "https://openmoji.org (U+1F408)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/fish.png",
+  "source": "https://openmoji.org (U+1F41F)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bird.png",
+  "source": "https://openmoji.org (U+1F426)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/butterfly.png",
+  "source": "https://openmoji.org (U+1F98B)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bee.png",
+  "source": "https://openmoji.org (U+1F41D)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/cow.png",
+  "source": "https://openmoji.org (U+1F404)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/duck.png",
+  "source": "https://openmoji.org (U+1F986)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/frog.png",
+  "source": "https://openmoji.org (U+1F438)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/lion.png",
+  "source": "https://openmoji.org (U+1F981)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/elephant.png",
+  "source": "https://openmoji.org (U+1F418)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/monkey.png",
+  "source": "https://openmoji.org (U+1F412)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/rabbit.png",
+  "source": "https://openmoji.org (U+1F407)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/turtle.png",
+  "source": "https://openmoji.org (U+1F422)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/snail.png",
+  "source": "https://openmoji.org (U+1F40C)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bug.png",
+  "source": "https://openmoji.org (U+1F41B)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/apple.png",
+  "source": "https://openmoji.org (U+1F34E)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/banana.png",
+  "source": "https://openmoji.org (U+1F34C)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/strawberry.png",
+  "source": "https://openmoji.org (U+1F353)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/orange.png",
+  "source": "https://openmoji.org (U+1F34A)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/watermelon.png",
+  "source": "https://openmoji.org (U+1F349)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/grapes.png",
+  "source": "https://openmoji.org (U+1F347)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/lemon.png",
+  "source": "https://openmoji.org (U+1F34B)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/carrot.png",
+  "source": "https://openmoji.org (U+1F955)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/cake.png",
+  "source": "https://openmoji.org (U+1F370)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/icecream.png",
+  "source": "https://openmoji.org (U+1F368)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/cookie.png",
+  "source": "https://openmoji.org (U+1F36A)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/candy.png",
+  "source": "https://openmoji.org (U+1F36C)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/pizza.png",
+  "source": "https://openmoji.org (U+1F355)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bread.png",
+  "source": "https://openmoji.org (U+1F35E)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/milk.png",
+  "source": "https://openmoji.org (U+1F95B)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/salt.png",
+  "source": "https://openmoji.org (U+1F9C2)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/honey.png",
+  "source": "https://openmoji.org (U+1F36F)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/egg.png",
+  "source": "https://openmoji.org (U+1F95A)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/popcorn.png",
+  "source": "https://openmoji.org (U+1F37F)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/teddy.png",
+  "source": "https://openmoji.org (U+1F9F8)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/ball.png",
+  "source": "https://openmoji.org (U+26BD)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/balloon.png",
+  "source": "https://openmoji.org (U+1F388)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/gift.png",
+  "source": "https://openmoji.org (U+1F381)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/book.png",
+  "source": "https://openmoji.org (U+1F4D6)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/pencil.png",
+  "source": "https://openmoji.org (U+270F)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/paint.png",
+  "source": "https://openmoji.org (U+1F3A8)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/clock.png",
+  "source": "https://openmoji.org (U+1F550)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/key.png",
+  "source": "https://openmoji.org (U+1F511)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/soap.png",
+  "source": "https://openmoji.org (U+1F9FC)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/toothbrush.png",
+  "source": "https://openmoji.org (U+1FAA5)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/shower.png",
+  "source": "https://openmoji.org (U+1F6BF)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/house.png",
+  "source": "https://openmoji.org (U+1F3E0)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/school.png",
+  "source": "https://openmoji.org (U+1F3EB)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/car.png",
+  "source": "https://openmoji.org (U+1F697)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bus.png",
+  "source": "https://openmoji.org (U+1F68C)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/train.png",
+  "source": "https://openmoji.org (U+1F682)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/plane.png",
+  "source": "https://openmoji.org (U+2708)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/boat.png",
+  "source": "https://openmoji.org (U+26F5)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/bicycle.png",
+  "source": "https://openmoji.org (U+1F6B2)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/light.png",
+  "source": "https://openmoji.org (U+1F4A1)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/question.png",
+  "source": "https://openmoji.org (U+2753)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/party.png",
+  "source": "https://openmoji.org (U+1F389)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/sparkles.png",
+  "source": "https://openmoji.org (U+2728)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ },
+ {
+  "file": "icons/thumbsup.png",
+  "source": "https://openmoji.org (U+1F44D)",
+  "license": "CC BY-SA 4.0",
+  "author": "OpenMoji - the open-source emoji and icon project",
+  "note": "Attribution required: credit OpenMoji in the video description."
+ }
+]

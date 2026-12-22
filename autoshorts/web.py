@@ -1685,6 +1685,90 @@ def api_brand_logo_delete():
     return jsonify({"deleted": True})
 
 
+BACKUP_FILES = ("channels.yaml", "config.yaml", "topics.yaml")
+BACKUP_DIRS = ("topics", "assets/brand")
+BACKUP_MAX = 25 * 1024 * 1024
+
+
+def _backup_members() -> list[tuple[Path, str]]:
+    """Settings only: never tokens, client secrets or .env, and never the videos themselves."""
+    out = [(C.ROOT / n, n) for n in BACKUP_FILES if (C.ROOT / n).is_file()]
+    for d in BACKUP_DIRS:
+        base = C.ROOT / d
+        if base.is_dir():
+            out += [(f, f.relative_to(C.ROOT).as_posix()) for f in sorted(base.rglob("*")) if f.is_file()]
+    return out
+
+
+def _backup_zip() -> bytes:
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("backup.json", json.dumps({"app": "channel-studio", "made": dt.datetime.now().isoformat(timespec="seconds")}))
+        for f, name in _backup_members():
+            z.write(f, name)
+    return buf.getvalue()
+
+
+def _backup_allowed(name: str) -> bool:
+    if name == "backup.json" or name in BACKUP_FILES:
+        return True
+    parts = Path(name).parts
+    return (name.startswith(("topics/", "assets/brand/")) and ".." not in parts and not name.startswith("/")
+            and not name.endswith("/"))
+
+
+@app.get("/api/backup")
+def api_backup_download():
+    from flask import Response
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
+    return Response(_backup_zip(), mimetype="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="channel-studio-settings-{stamp}.zip"'})
+
+
+@app.post("/api/backup/restore")
+def api_backup_restore():
+    import io
+    import zipfile
+    if any(j.get("status") == "running" for j in jobs.values()):
+        return jsonify({"error": "A job is running. Wait for it to finish, then restore."}), 409
+    file = request.files.get("file")
+    if not file:
+        return jsonify({"error": "Choose a backup .zip"}), 400
+    data = file.read(BACKUP_MAX + 1)
+    if len(data) > BACKUP_MAX:
+        return jsonify({"error": "That file is too large to be a settings backup"}), 400
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        names = z.namelist()
+        if "backup.json" not in names:
+            return jsonify({"error": "This is not a Channel Studio backup"}), 400
+        bad = [n for n in names if not _backup_allowed(n)]
+        if bad:
+            return jsonify({"error": "The backup holds files that are not settings: " + ", ".join(bad[:3])}), 400
+        if sum(i.file_size for i in z.infolist()) > 4 * BACKUP_MAX:
+            return jsonify({"error": "The backup is too large once unpacked"}), 400
+        for n in ("channels.yaml", "config.yaml"):
+            if n in names:
+                yaml.safe_load(z.read(n))
+    except (zipfile.BadZipFile, yaml.YAMLError):
+        return jsonify({"error": "The backup is damaged or has an invalid settings file"}), 400
+    keep = C.ROOT / ".backups"
+    keep.mkdir(exist_ok=True)
+    before = keep / f"before-restore-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
+    before.write_bytes(_backup_zip())
+    restored = []
+    for n in names:
+        if n == "backup.json":
+            continue
+        dest = C.ROOT / n
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(z.read(n))
+        restored.append(n)
+    return jsonify({"restored": restored, "previous": before.name})
+
+
 @app.get("/media/<folder>/<path:filename>")
 def media(folder: str, filename: str):
     directory = channel_config().out_dir / folder

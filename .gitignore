@@ -14,3 +14,4 @@ channels.yaml
 .script-cache/
 .venv-clone/
 .voice-clone/
+.backups/

@@ -622,6 +622,42 @@ def _meta_path(folder: Path) -> Path:
     return folder / "metadata.json"
 
 
+def _seo_context(ref: str):
+    folder = find_short(ref)
+    if not folder:
+        return None, {}
+    st = read_status(folder)
+    return folder, {"topic": st.get("topic", ""), "long_form": st.get("aspect", "9:16") != "9:16", "seconds": float(st.get("duration") or 0)}
+
+
+@app.post("/api/shorts/<ref>/seo")
+def api_seo_audit(ref: str):
+    """Checklist score for the title, description and tags as they are being edited in the publish dialog."""
+    from . import seo
+    folder, ctx = _seo_context(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    p = request.get_json(silent=True) or {}
+    tags = [str(t) for t in (p.get("tags") or [])][:60]
+    return jsonify(seo.audit(str(p.get("title", ""))[:300], str(p.get("description", ""))[:6000], tags, **ctx))
+
+
+@app.post("/api/shorts/<ref>/seo/titles")
+def api_seo_titles(ref: str):
+    from . import seo
+    folder, ctx = _seo_context(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    p = request.get_json(silent=True) or {}
+    cfg = channel_config()
+    try:
+        titles = seo.title_ideas(cfg, str(p.get("title", ""))[:200], ctx["topic"], str(p.get("description", "")), ctx["long_form"],
+                                 provider=p.get("writer_provider") or cfg["writer"].get("provider", "ollama"))
+    except Exception as exc:
+        return jsonify({"error": str(exc)[:300]}), 500
+    return jsonify({"titles": titles})
+
+
 @app.get("/api/shorts/<ref>/publish-info")
 def api_publish_info(ref: str):
     """Everything the publish dialog shows: editable metadata, thumbnail, and scheduling defaults."""

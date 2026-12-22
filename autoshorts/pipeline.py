@@ -36,7 +36,8 @@ def all_shorts(out_dir: Path) -> list[Path]:
 
 
 def new_folder(out_dir: Path, slug: str) -> Path:
-    n = len(all_shorts(out_dir)) + 1
+    nums = [int(f.name.split("-")[0]) for f in all_shorts(out_dir) if f.name.split("-")[0].isdigit()]
+    n = max(nums, default=0) + 1      # not len()+1: after a delete that would reuse a number still in use
     f = out_dir / f"{n:03d}-{slug}"
     f.mkdir(parents=True, exist_ok=True)
     return f
@@ -45,6 +46,8 @@ def new_folder(out_dir: Path, slug: str) -> Path:
 # ------------------------------------------------------------------ build
 def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None, log=print) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
+    from . import brand
+    brand.apply(cfg)           # this channel's colours, logo and handle
     spec.save(folder / "spec.json")
     started = time.time()
     vc = cfg["video"]

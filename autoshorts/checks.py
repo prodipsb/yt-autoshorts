@@ -99,12 +99,51 @@ SCRIPT:
 {script}"""
 
 
+TECH_FACT_PROMPT = """You are a strict technical reviewer for a YouTube video about software engineering, databases and system design.
+Read the script. List ONLY clear errors a senior engineer would object to:
+- wrong facts (protocols, ports, HTTP status codes, complexity, what a tool or algorithm actually does)
+- numbers, latencies or sizes that are unrealistic or contradict each other
+- claims stated as absolute that are not ("always", "never", "X is faster than Y") without the condition that makes them true
+- a diagram, stat or list on screen that does not match what the narration says
+- advice that is dangerous or outdated
+Do NOT flag style, simplification that is fine for a short video, or anything you are not sure about.
+Reply as JSON: {{"ok": true|false, "issues": ["Scene N: what is wrong -> what is correct"]}}. Be concise. If there are no clear errors reply {{"ok": true, "issues": []}}.
+
+SCRIPT (narration, then what is shown on screen):
+{script}"""
+
+
+def _shown(v) -> str:
+    bits = []
+    if v.nodes:
+        bits.append("diagram: " + " -> ".join(n.label for n in v.nodes))
+    if v.value:
+        bits.append(f"stat: {v.value} {v.label or ''}".strip())
+    if v.items:
+        bits.append("list: " + "; ".join(v.items))
+    if v.left_items or v.right_items:
+        bits.append(f"{v.left_title}: {', '.join(v.left_items or [])} | {v.right_title}: {', '.join(v.right_items or [])}")
+    if v.code:
+        bits.append("code: " + v.code.replace("\n", " / ")[:200])
+    if v.message:
+        bits.append("chat: " + v.message)
+    return (v.type + (" (" + "; ".join(bits) + ")" if bits else ""))
+
+
+def is_kids(cfg) -> bool:
+    return bool(cfg["channel"].get("kids", False)) or str(cfg["writer"].get("style", "")).lower() == "3d"
+
+
 def fact_check(spec: ShortSpec, cfg: dict) -> dict:
     import os
     import requests
-    script = "\n".join(f"{i + 1}. {plain(s.narration)}  [visual: {s.visual.animal or s.visual.obj or s.visual.type} x{s.visual.count or 1}]"
-                       for i, s in enumerate(spec.scenes))
-    prompt = FACT_PROMPT.format(script=script)
+    if is_kids(cfg):
+        script = "\n".join(f"{i + 1}. {plain(s.narration)}  [visual: {s.visual.animal or s.visual.obj or s.visual.type} x{s.visual.count or 1}]"
+                           for i, s in enumerate(spec.scenes))
+        prompt = FACT_PROMPT.format(script=script)
+    else:
+        script = "\n".join(f"Scene {i + 1}: {plain(s.narration)}\n   on screen: {_shown(s.visual)}" for i, s in enumerate(spec.scenes))
+        prompt = TECH_FACT_PROMPT.format(script=script)
     wc = cfg["writer"]
     if wc.get("provider") == "ollama":
         o = wc["ollama"]
@@ -123,6 +162,15 @@ def fact_check(spec: ShortSpec, cfg: dict) -> dict:
         txt = m.content[0].text
     a, b = txt.find("{"), txt.rfind("}")
     try:
-        return json.loads(txt[a:b + 1])
+        res = json.loads(txt[a:b + 1])
+        res["issues"] = [str(i) for i in res.get("issues", []) if str(i).strip()]
+        res["ok"] = bool(res.get("ok", not res["issues"])) and not res["issues"]
+        return res
     except Exception:
-        return {"ok": False, "issues": ["Fact-checker returned unreadable output: " + txt[:200]]}
+        return {"ok": False, "unreadable": True, "issues": ["Fact-checker returned unreadable output: " + txt[:200]]}
+
+
+def fact_mode(cfg) -> str:
+    """off | warn | block: what a failed fact-check does. Default block: no render until the script is fixed or you override."""
+    m = str((cfg.get("checks") or {}).get("fact_check", "block")).lower()
+    return m if m in ("off", "warn", "block") else "block"

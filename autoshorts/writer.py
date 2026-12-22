@@ -473,13 +473,14 @@ from pydantic import BaseModel as _BM, Field as _F  # noqa: E402
 class TopicIdea(_BM):
     topic: str = _F(description="Short, specific video topic, under 70 characters")
     notes: str = _F(description="One sentence: the angle, a fact or an analogy to use")
+    why: str = _F("", description="One short sentence tying this idea to the channel performance data, when data was given; otherwise empty")
 
 
 class TopicIdeas(_BM):
     topics: list[TopicIdea]
 
 
-def suggest_topics(cfg: dict, count: int, existing: list[str], theme: str = "", provider: str | None = None) -> list[dict]:
+def suggest_topics(cfg: dict, count: int, existing: list[str], theme: str = "", provider: str | None = None, performance: str = "") -> list[dict]:
     """Fresh topic ideas that fit the channel and do not repeat anything already made or queued."""
     wc = cfg["writer"]
     provider = provider or wc.get("provider", "ollama")
@@ -490,6 +491,9 @@ def suggest_topics(cfg: dict, count: int, existing: list[str], theme: str = "", 
               "Suggest topics that are specific, can be taught in one short video, and are clearly different from each other.")
     user = (f"Suggest {count} new topics.\n"
             + (f"Focus on: {theme}\n" if theme else "")
+            + (f"\n{performance}\n\nUse this data: build on what the best videos have in common (angle, subject, format, length), "
+               "suggest follow-ups or the next episode of a winning idea, and avoid the patterns of the weakest. Do not copy a title. "
+               "In each idea's `why`, say in one short sentence which result it is based on.\n" if performance else "")
             + ("Do NOT repeat or closely overlap any of these existing topics:\n- " + "\n- ".join(existing[:80]) + "\n" if existing else "")
             + "Return only valid JSON matching the schema.")
     if provider == "ollama":
@@ -527,5 +531,5 @@ def suggest_topics(cfg: dict, count: int, existing: list[str], theme: str = "", 
         topic = t.topic.strip().rstrip(".")
         if topic and topic.lower() not in seen:
             seen.add(topic.lower())
-            out.append({"topic": topic[:100], "notes": t.notes.strip()})
+            out.append({"topic": topic[:100], "notes": t.notes.strip(), "why": (t.why or "").strip()[:200] if performance else ""})
     return out[:count]

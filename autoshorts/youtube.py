@@ -168,6 +168,14 @@ def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=p
     return vid
 
 
+def _iso_seconds(value: str) -> int:
+    """'PT1H2M3S' -> 3723."""
+    import re
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", value or "")
+    d, h, mi, sec = (int(x or 0) for x in m.groups()) if m else (0, 0, 0, 0)
+    return d * 86400 + h * 3600 + mi * 60 + sec
+
+
 def channel_stats(cfg) -> dict:
     """Live numbers for the connected channel: profile, subscribers, views, and the latest uploads. Never opens a login window."""
     yt = _service(cfg, interactive=False)
@@ -178,21 +186,24 @@ def channel_stats(cfg) -> dict:
     ch = items[0]
     sn, st = ch.get("snippet", {}), ch.get("statistics", {})
     thumbs = sn.get("thumbnails", {})
-    recent = []
+    videos = []
     uploads = ch.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
-    if uploads:
-        pl = yt.playlistItems().list(part="contentDetails", playlistId=uploads, maxResults=5).execute()
+    if uploads:   # the latest 50 uploads in two API calls: enough for the dashboard card and for judging what works
+        pl = yt.playlistItems().list(part="contentDetails", playlistId=uploads, maxResults=50).execute()
         ids = [i["contentDetails"]["videoId"] for i in pl.get("items", [])]
         if ids:
-            vs = yt.videos().list(part="snippet,statistics", id=",".join(ids)).execute()
+            vs = yt.videos().list(part="snippet,statistics,contentDetails", id=",".join(ids)).execute()
             for v in vs.get("items", []):
-                recent.append({"id": v["id"], "title": v["snippet"]["title"], "published": v["snippet"]["publishedAt"],
+                videos.append({"id": v["id"], "title": v["snippet"]["title"], "published": v["snippet"]["publishedAt"],
                                "views": int(v["statistics"].get("viewCount", 0)), "likes": int(v["statistics"].get("likeCount", 0)),
-                               "comments": int(v["statistics"].get("commentCount", 0))})
+                               "comments": int(v["statistics"].get("commentCount", 0)),
+                               "duration": _iso_seconds(v.get("contentDetails", {}).get("duration", ""))})
+            videos.sort(key=lambda v: v["published"], reverse=True)
+    recent = videos[:5]
     return {
         "id": ch["id"], "title": sn.get("title", ""), "handle": sn.get("customUrl", ""), "description": sn.get("description", ""),
         "avatar": (thumbs.get("medium") or thumbs.get("default") or {}).get("url", ""), "country": sn.get("country", ""),
         "created": sn.get("publishedAt", ""), "url": f"https://www.youtube.com/channel/{ch['id']}",
         "subscribers": None if st.get("hiddenSubscriberCount") else int(st.get("subscriberCount", 0)),
-        "views": int(st.get("viewCount", 0)), "videos": int(st.get("videoCount", 0)), "recent": recent,
+        "views": int(st.get("viewCount", 0)), "videos": int(st.get("videoCount", 0)), "recent": recent, "uploads": videos,
     }

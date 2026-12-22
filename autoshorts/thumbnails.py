@@ -17,7 +17,7 @@ PALETTES = [  # (accent, deep background)
     ((255, 204, 0), (24, 18, 64)), ((52, 211, 120), (8, 38, 52)), ((255, 107, 129), (44, 14, 56)),
     ((80, 200, 255), (14, 20, 70)), ((255, 150, 60), (50, 14, 30)),
 ]
-OPTIONS = {"bold": "Bold headline", "spotlight": "Spotlight card"}
+OPTIONS = {"bold": "Bold headline", "spotlight": "Spotlight card", "contrast": "High contrast", "split": "Split headline"}
 
 
 def ensure_original(folder: Path) -> Path:
@@ -29,6 +29,11 @@ def ensure_original(folder: Path) -> Path:
 
 
 def _palette(spec: ShortSpec):
+    from . import brand
+    b = brand.current
+    if b.get("thumbnails", True) and brand.is_custom(b):      # a branded channel keeps one recognisable colour scheme
+        accent, bg, pri = b["accent_rgb"], b["background_rgb"], b["primary_rgb"]
+        return accent, tuple(int(x * 0.65 + y * 0.35) for x, y in zip(bg, pri))
     return PALETTES[int(hashlib.md5(spec.slug().encode()).hexdigest(), 16) % len(PALETTES)]
 
 
@@ -42,8 +47,13 @@ def _fit_block(d, text: str, weight: str, max_w: int, max_h: int, start: int, mi
         size -= 4
 
 
+def _clean(text: str) -> str:
+    """Emoji and symbols are not in the thumbnail fonts and would draw as empty boxes."""
+    return "".join(c for c in (text or "") if ord(c) < 0x2000 or c in "\u2018\u2019\u201c\u201d\u2013\u2014\u2026").strip()
+
+
 def _headline(spec: ShortSpec) -> str:
-    return (spec.headline or spec.title).strip().upper().rstrip("?.!")
+    return _clean(spec.headline or spec.title).upper().rstrip("?.!")
 
 
 def fit_aspect(img: Image.Image, aspect: str) -> Image.Image:
@@ -85,7 +95,7 @@ def _bold(spec: ShortSpec, size: tuple[int, int]) -> Image.Image:
         fill = accent if i == len(lines) - 1 else (255, 255, 255)
         d.text((W // 2, y + i * fs * 1.08), line, font=f, fill=fill, anchor="mm", stroke_width=max(6, fs // 14), stroke_fill=(10, 10, 24))
     d.rounded_rectangle((W // 2 - int(150 * s), int(0.835 * H), W // 2 + int(150 * s), int(0.835 * H) + max(8, int(14 * s))), 7, fill=accent)
-    sub = (spec.title or "").strip()
+    sub = _clean(spec.title)
     if sub and sub.upper() != _headline(spec):
         sf = font("Bold", int(52 * s))
         for j, line in enumerate(wrap(d, sub, sf, W - int(200 * s))[: 1 if wide else 2]):
@@ -105,7 +115,7 @@ def _card(d, spec: ShortSpec, box, accent, deep, s: float):
         x, y = x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy
         d.ellipse((x - r, y - r, x + r, y + r), outline=accent, width=max(6, int(14 * s)))
     vis = spec.scenes[0].visual if spec.scenes else None
-    label = (vis.title if vis and vis.title else spec.title).strip()
+    label = _clean(vis.title if vis and vis.title else spec.title)
     sub = (vis.subtitle if vis and vis.subtitle else "").strip()
     mid_y = (y0 + y1) // 2 - int((0.04 + 0.08 * (1 - k)) * (y1 - y0))
     cx = (x0 + x1) // 2
@@ -159,13 +169,110 @@ def _spotlight(spec: ShortSpec, size: tuple[int, int]) -> Image.Image:
     return bg
 
 
-DESIGNS = {"bold": _bold, "spotlight": _spotlight}
+def _short_headline(spec: ShortSpec, limit: int = 4) -> str:
+    words = _headline(spec).split()
+    return " ".join(words[:limit])
 
 
-def generate(folder: Path, font_family: str | None = None) -> dict[str, Path]:
+def _contrast(spec: ShortSpec, size: tuple[int, int]) -> Image.Image:
+    """Solid brand colour, one huge dark headline of at most four words: the pattern that reads best at small sizes."""
+    W, H = size
+    s = min(W, H) / 1080
+    accent, deep = _palette(spec)
+    bg = Image.new("RGB", (W, H), accent)
+    d = ImageDraw.Draw(bg)
+    lighter = tuple(int(c + (255 - c) * 0.22) for c in accent)
+    d.ellipse((-0.3 * W, -0.35 * H, 0.75 * W, 0.55 * H), fill=lighter)
+    pill(d, W // 2, int(0.1 * H), (spec.series or "").upper() or "TECH SHORT", font("ExtraBold", int(46 * s)), deep, accent,
+         pad_x=int(44 * s), h=int(96 * s))
+    f, lines, fs = _fit_block(d, _short_headline(spec), "Black", W - int(120 * s), int(0.62 * H), int(0.4 * min(W, H)))
+    y = H * 0.52 - (len(lines) * fs * 1.06) / 2 + fs * 0.53
+    shadow = tuple(int(c + (255 - c) * 0.55) for c in accent)
+    for i, line in enumerate(lines):
+        d.text((W // 2 + 7 * s, y + i * fs * 1.06 + 9 * s), line, font=f, fill=shadow, anchor="mm")
+        d.text((W // 2, y + i * fs * 1.06), line, font=f, fill=deep, anchor="mm")
+    return bg
+
+
+def _split(spec: ShortSpec, size: tuple[int, int]) -> Image.Image:
+    """Two-tone: the first half of the headline in white on the dark band, the punchline dark on the brand colour."""
+    W, H = size
+    s = min(W, H) / 1080
+    accent, deep = _palette(spec)
+    bg = Image.new("RGB", (W, H), deep)
+    d = ImageDraw.Draw(bg)
+    wide = W > H * 1.3
+    if wide:
+        d.polygon([(0.46 * W, 0), (W, 0), (W, H), (0.54 * W, H)], fill=accent)
+    else:
+        d.polygon([(0, 0.56 * H), (W, 0.44 * H), (W, H), (0, H)], fill=accent)
+    words = _headline(spec).split()
+    k = max(1, len(words) // 2) if len(words) > 1 else 1
+    first, second = " ".join(words[:k]), " ".join(words[k:])
+    pill(d, W // 2, int(0.08 * H), (spec.series or "").upper() or "TECH SHORT", font("ExtraBold", int(40 * s)), accent, DARK,
+         pad_x=int(40 * s), h=int(84 * s))
+
+    def fit(text, box):
+        x0, y0, x1, y1 = box
+        return _fit_block(d, text, "Black", int((x1 - x0) * 0.9), int((y1 - y0) * 0.9), int(0.3 * min(W, H)))
+
+    def block(text, box, fill, size):
+        x0, y0, x1, y1 = box
+        if not text:
+            return
+        f = font("Black", size)
+        lines = wrap(d, text, f, int((x1 - x0) * 0.9))
+        cy = (y0 + y1) / 2 - (len(lines) - 1) * size * 1.06 / 2
+        for i, line in enumerate(lines):
+            d.text(((x0 + x1) / 2, cy + i * size * 1.06), line, font=f, fill=fill, anchor="mm",
+                   stroke_width=max(4, size // 18), stroke_fill=(10, 10, 24) if fill == (255, 255, 255) else deep)
+
+    top_box, low_box = ((0.03 * W, 0.18 * H, 0.46 * W, 0.92 * H), (0.56 * W, 0.12 * H, 0.97 * W, 0.92 * H)) if wide else \
+        ((0.04 * W, 0.15 * H, 0.96 * W, 0.46 * H), (0.04 * W, 0.56 * H, 0.96 * W, 0.92 * H))
+    second = second or _clean(spec.title)
+    size = min([fit(t, bx)[2] for t, bx in ((first, top_box), (second, low_box)) if t])    # both halves in the same size
+    block(first, top_box, (255, 255, 255), size)
+    block(second, low_box, deep, size)
+    return bg
+
+
+DESIGNS = {"bold": _bold, "spotlight": _spotlight, "contrast": _contrast, "split": _split}
+
+
+def _lum(c) -> float:
+    def ch(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+
+
+def _ratio(a, b) -> float:
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def rank(spec: ShortSpec) -> dict[str, int]:
+    """A rough 0-100 'will it read at thumbnail size' score per design. A heuristic (text length, contrast, size), not a CTR prediction."""
+    accent, deep = _palette(spec)
+    white = (255, 255, 255)
+    words = len(_headline(spec).split())
+    # (main text colour, what it sits on, extra points for how much of the frame the text gets)
+    pairs = {"bold": (white, deep, 6), "spotlight": (deep, accent, 0), "contrast": (deep, accent, 12), "split": (white, deep, 8)}
+    out = {}
+    for key, (fg, bgc, bonus) in pairs.items():
+        shortened = min(words, 4) if key == "contrast" else words
+        ln = {1: 12, 2: 20, 3: 24, 4: 20, 5: 10, 6: 4}.get(shortened, 0)
+        out[key] = int(min(100, min(_ratio(fg, bgc), 12) * 4.5 + ln + bonus))
+    return out
+
+
+def generate(folder: Path, font_family: str | None = None, cfg=None) -> dict[str, Path]:
     """Write thumbs/<id>.jpg for each design, drawn for the video ratio."""
     from .pipeline import read_status
     spec = ShortSpec.load(folder / "spec.json")
+    if cfg is not None:
+        from . import brand
+        brand.apply(cfg)
     set_family(font_family)
     ensure_original(folder)
     aspect = read_status(folder).get("aspect", "9:16")
@@ -175,6 +282,9 @@ def generate(folder: Path, font_family: str | None = None) -> dict[str, Path]:
     paths = {}
     for key, fn in DESIGNS.items():
         p = out / f"{key}.jpg"
-        fn(spec, size).save(p, quality=92)
+        img = fn(spec, size)
+        from . import brand
+        brand.stamp(img, margin=int(40 * min(size) / 1080), max_h=int(120 * min(size) / 1080), opacity=1.0)
+        img.save(p, quality=92)
         paths[key] = p
     return paths

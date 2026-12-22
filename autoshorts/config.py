@@ -33,6 +33,8 @@ DEFAULTS: dict[str, Any] = {
               "scene_gap": 0.15, "tail": 1.2},
     "music": {"file": "", "volume": 0.10},
     "output_dir": "output",
+    "checks": {"fact_check": "block"},
+    "brand": {},
     "automation": {"enabled": False, "schedule_time": "09:00", "count": 1, "auto_publish": False},
     "youtube": {
         "client_secrets": "client_secret.json",

@@ -74,6 +74,8 @@ class Timeline:
             self._header(d, t)
         draw_captions(d, self.pages, t, getattr(self.spec, "captions", None))
         d.rectangle((0, im.height - 10, int(L.W * min(1.0, t / self.duration)), im.height), fill=YEL)
+        from .. import brand
+        brand.stamp(im, margin=pick(40, 28), max_h=pick(96, 64))
         return im
 
     def _header(self, d, t):

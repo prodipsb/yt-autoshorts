@@ -46,6 +46,29 @@ def cmd_voices(cfg, a):
         print(v)
 
 
+class FactCheckBlocked(RuntimeError):
+    """The script has fact-check problems and the channel is set to block rendering."""
+
+
+def _auto_fact_check(cfg, spec, folder):
+    """Run the AI fact-check right after a script is written, so the problems are visible before any rendering time is spent."""
+    from .checks import fact_check, fact_mode
+    if fact_mode(cfg) == "off":
+        return
+    print("  fact-checking the script...")
+    try:
+        res = fact_check(spec, cfg)
+    except Exception as exc:  # a missing key or offline model must not lose the script
+        print(f"  fact-check could not run: {exc}")
+        write_status(folder, check_error=str(exc))
+        return
+    issues = res.get("issues", [])
+    write_status(folder, checked=not issues, check_issues=issues, check_error="")
+    print("  FACT-CHECK:", "OK" if not issues else f"{len(issues)} issue(s)")
+    for i in issues:
+        print(f"    - {i}")
+
+
 def cmd_write(cfg, a):
     from .writer import write_spec
     ep = _episode(cfg)
@@ -70,6 +93,7 @@ def cmd_write(cfg, a):
     folder = new_folder(cfg.out_dir, spec.slug())
     spec.save(folder / "spec.json")
     write_status(folder, status="draft", topic=a.topic, format=spec.format, **usage)
+    _auto_fact_check(cfg, spec, folder)
     print(f"  script saved: {folder / 'spec.json'}")
     print(f"  title: {spec.title}")
     for i, s in enumerate(spec.scenes, 1):
@@ -87,6 +111,11 @@ def cmd_render(cfg, a):
         spec = ShortSpec.load(folder / "spec.json")
     if not getattr(a, "aspect", None) and read_status(folder).get("aspect"):
         cfg["video"]["aspect"] = read_status(folder)["aspect"]  # keep the ratio this Short was made in
+    from .checks import fact_mode
+    st = read_status(folder)
+    if fact_mode(cfg) == "block" and st.get("checked") is False and not getattr(a, "force", False):
+        raise FactCheckBlocked(f"{folder.name} is blocked by the fact-check. Fix these in the script, or render anyway:\n"
+                               + "\n".join(f"  - {i}" for i in st.get("check_issues", [])))
     print(f"Rendering {folder.name}")
     build(spec, folder, cfg, tts_name=a.tts)
     return folder
@@ -100,6 +129,8 @@ def cmd_make(cfg, a):
 
 def cmd_preview(cfg, a):
     """Fast stills without voice, for checking a layout while editing spec.json."""
+    from . import brand
+    brand.apply(cfg)
     from PIL import ImageDraw
     from .pipeline import LEAD_IN
     from .render.captions import build_words, paginate
@@ -239,7 +270,7 @@ def cmd_check(cfg, a):
         for i in res.get("issues", []):
             print("  -", i)
         problems += res.get("issues", [])
-    write_status(f, checked=not problems, check_issues=problems)
+    write_status(f, checked=not problems, check_issues=problems, check_stale=False)
     if problems:
         print("Fix spec.json (or rerun `write`), then check again.")
 
@@ -294,6 +325,7 @@ def main(argv=None):
     p.add_argument("--script-file", help="text file with your own narration; it is formatted into scenes instead of AI-written")
     p = add("render", cmd_render, "turn a spec.json (or a Short folder) into a video")
     p.add_argument("ref"); p.add_argument("--tts", help="kokoro | edge | openai | elevenlabs | silent")
+    p.add_argument("--force", action="store_true", help="render even if the fact-check found problems")
     p.add_argument("--aspect", choices=["9:16", "1:1", "16:9"], help="frame shape (default: the one it was made in)")
     p.add_argument("--music", help="background track file for this render, or 'none'")
     p.add_argument("--music-volume", type=float, help="0.0-1.0")
@@ -339,7 +371,11 @@ def main(argv=None):
         cfg["music"]["file"] = "" if a.music.lower() == "none" else a.music
     if getattr(a, "music_volume", None) is not None:
         cfg["music"]["volume"] = max(0.0, min(float(a.music_volume), 1.0))
-    a.fn(cfg, a)
+    try:
+        a.fn(cfg, a)
+    except FactCheckBlocked as exc:
+        print(f"BLOCKED: {exc}")
+        sys.exit(3)
 
 
 if __name__ == "__main__":

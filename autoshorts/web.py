@@ -15,7 +15,9 @@ import yaml
 from flask import Flask, abort, redirect, jsonify, render_template, request, send_from_directory
 from werkzeug.utils import secure_filename
 
+from . import brand
 from . import config as C
+from .checks import fact_mode
 from .auth import init_auth, password_configured
 from .pipeline import all_shorts, new_folder, read_status, write_status
 from .spec import ShortSpec, slugify
@@ -160,6 +162,7 @@ def shorts_data(cfg: C.Config) -> list[dict]:
             "publish_at": status.get("publish_at"),
             "youtube_url": status.get("youtube_url"),
             "scene_count": len(spec.get("scenes", [])),
+            "check_issues": len(status.get("check_issues") or []),
             "aspect": status.get("aspect", "9:16"),
         })
     return rows
@@ -187,13 +190,11 @@ def api_channels():
 STATS_TTL = 24 * 3600
 
 
-@app.get("/api/channel-stats")
-def api_channel_stats():
-    """Channel numbers from YouTube, fetched at most once every 24 hours and kept in a cache file; page loads only read the file."""
-    cfg = channel_config()
+def _cached_channel_stats(cfg) -> dict:
+    """The channel numbers, from the cache file when it is under 24 hours old, else fetched from YouTube once and saved."""
     token = cfg.path("youtube", "token_file")
     if not token.exists():
-        return jsonify({"connected": False})
+        return {"connected": False}
     cache = token.parent / f"channel_stats_{current_channel_id()}.json"
     saved = None
     try:
@@ -201,22 +202,51 @@ def api_channel_stats():
     except (OSError, ValueError):
         pass
     now = time.time()
-    if saved and now - saved.get("fetched", 0) < STATS_TTL:
-        return jsonify({**saved, "connected": True, "cached": True, "next_refresh": saved["fetched"] + STATS_TTL})
+    # a cache written before the 50-upload list existed is refreshed once, so the insights have something to work with
+    if saved and now - saved.get("fetched", 0) < STATS_TTL and "uploads" in saved.get("channel", {}):
+        return {**saved, "connected": True, "cached": True, "next_refresh": saved["fetched"] + STATS_TTL}
     try:
         from .youtube import channel_stats
         data = channel_stats(cfg)
     except Exception as exc:  # quota, expired login, offline: keep showing the last good numbers
         if saved:
-            return jsonify({**saved, "connected": True, "cached": True, "stale": True, "error": str(exc),
-                            "next_refresh": now + 600})
-        return jsonify({"connected": True, "error": str(exc)})
+            return {**saved, "connected": True, "cached": True, "stale": True, "error": str(exc), "next_refresh": now + 600}
+        return {"connected": True, "error": str(exc)}
     saved = {"fetched": now, "channel": data}
     try:
         cache.write_text(json.dumps(saved), encoding="utf-8")
     except OSError:
         pass
-    return jsonify({**saved, "connected": True, "cached": False, "next_refresh": now + STATS_TTL})
+    return {**saved, "connected": True, "cached": False, "next_refresh": now + STATS_TTL}
+
+
+@app.get("/api/channel-stats")
+def api_channel_stats():
+    """Channel numbers from YouTube, fetched at most once every 24 hours and kept in a cache file; page loads only read the file."""
+    d = _cached_channel_stats(channel_config())
+    if d.get("channel"):
+        d = {**d, "channel": {k: v for k, v in d["channel"].items() if k != "uploads"}}    # the card does not need the 50-video list
+    return jsonify(d)
+
+
+def channel_insights(cfg) -> dict:
+    """What is working on this channel, from the cached uploads joined with this studio's own records."""
+    from . import insights
+    stats = _cached_channel_stats(cfg)
+    uploads = (stats.get("channel") or {}).get("uploads")
+    if not stats.get("connected"):
+        return {"ready": False, "reason": "YouTube is not connected, so there is no performance data yet."}
+    if uploads is None:
+        return {"ready": False, "reason": stats.get("error") or "No channel data yet."}
+    local = insights.local_index(read_status(f) for f in all_shorts(cfg.out_dir))
+    a = insights.analyse(uploads, local)
+    a["fetched"] = stats.get("fetched")
+    return a
+
+
+@app.get("/api/insights")
+def api_insights():
+    return jsonify(channel_insights(channel_config()))
 
 
 @app.post("/api/channels")
@@ -416,6 +446,24 @@ def api_upload_external_video():
     return jsonify({"saved": True, "folder": folder.name, "video_url": f"/media/{folder.name}/{video.name}", "job_id": job_id})
 
 
+@app.delete("/api/shorts/<ref>")
+def api_delete_short(ref: str):
+    """Permanently delete one generated video's folder (script, voice, frames, video). Exact folder name only, never a fuzzy match."""
+    import shutil
+    out_dir = channel_config().out_dir.resolve()
+    folder = next((f for f in all_shorts(out_dir) if f.name == ref), None)
+    if folder is None or folder.is_symlink() or folder.resolve().parent != out_dir:
+        return jsonify({"error": "Video not found"}), 404
+    if any(j.get("status") == "running" for j in jobs.values()):
+        return jsonify({"error": "A job is running right now. Wait for it to finish, then delete."}), 409
+    was = read_status(folder).get("status", "draft")
+    try:
+        shutil.rmtree(folder)
+    except OSError as exc:
+        return jsonify({"error": f"Could not delete: {exc}"}), 500
+    return jsonify({"deleted": ref, "was": was})
+
+
 @app.get("/api/shorts/<ref>/spec")
 def api_get_short_spec(ref: str):
     folder = find_short(ref)
@@ -549,8 +597,25 @@ def api_save_short_spec(ref: str):
         spec = ShortSpec.model_validate(payload)
     except Exception as exc:
         return jsonify({"error": f"Invalid Short specification: {exc}"}), 400
+    try:
+        before = [sc.narration for sc in ShortSpec.load(folder / "spec.json").scenes]
+    except Exception:
+        before = None
     spec.save(folder / "spec.json")
+    if before is not None and before != [sc.narration for sc in spec.scenes] and read_status(folder).get("checked") is not None:
+        write_status(folder, checked=None, check_issues=[], check_stale=True)     # the wording changed: the old check no longer applies
     return jsonify({"saved": True, "folder": folder.name})
+
+
+@app.get("/api/shorts/<ref>/check")
+def api_short_check(ref: str):
+    from .checks import fact_mode
+    folder = find_short(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    st = read_status(folder)
+    return jsonify({"mode": fact_mode(channel_config()), "checked": st.get("checked"), "issues": st.get("check_issues", []),
+                    "stale": bool(st.get("check_stale")), "error": st.get("check_error", "")})
 
 
 def _meta_path(folder: Path) -> Path:
@@ -601,6 +666,16 @@ def _thumb_state(folder: Path) -> dict:
     from .thumbnails import OPTIONS
     options = [{"id": "frame", "label": "Video frame", "url": _thumb_url(folder, "thumbnail.auto.jpg")}] if (folder / "thumbnail.auto.jpg").exists() else []
     options += [{"id": k, "label": label, "url": _thumb_url(folder, f"thumbs/{k}.jpg")} for k, label in OPTIONS.items() if (folder / "thumbs" / f"{k}.jpg").exists()]
+    try:
+        from .thumbnails import rank
+        scores = rank(ShortSpec.load(folder / "spec.json"))
+        for o in options:
+            o["score"] = scores.get(o["id"])
+        best = max((o for o in options if o.get("score") is not None), key=lambda o: o["score"], default=None)
+        if best:
+            best["recommended"] = True
+    except Exception:
+        pass
     status = read_status(folder)
     return {"current": _thumb_url(folder), "custom": bool(status.get("thumbnail_custom")), "options": options, "aspect": status.get("aspect", "9:16"),
             "published": bool(status.get("youtube_id")), "youtube_url": status.get("youtube_url")}
@@ -612,8 +687,8 @@ def api_thumbnails(ref: str):
     if not folder:
         return jsonify({"error": "Short not found"}), 404
     from .thumbnails import generate
-    if (folder / "spec.json").exists() and not (folder / "thumbs" / "bold.jpg").exists():
-        generate(folder, channel_config()["video"].get("font"))
+    if (folder / "spec.json").exists() and not (folder / "thumbs" / "split.jpg").exists():
+        generate(folder, channel_config()["video"].get("font"), channel_config())
     return jsonify(_thumb_state(folder))
 
 
@@ -624,7 +699,7 @@ def api_generate_thumbnails(ref: str):
     if not folder or not (folder / "spec.json").exists():
         return jsonify({"error": "Short not found"}), 404
     from .thumbnails import generate
-    generate(folder, channel_config()["video"].get("font"))
+    generate(folder, channel_config()["video"].get("font"), channel_config())
     return jsonify(_thumb_state(folder))
 
 
@@ -742,17 +817,20 @@ def api_action():
         "approve": ["approve", ref],
         "reject": ["reject", ref],
         "render": ["render", ref],
+        "check": ["check", ref],
         "preview": ["preview", ref],
         "publish": ["publish"],
         "youtube_login": ["youtube-login"],
     }
     if action not in commands:
         return jsonify({"error": "Unknown action"}), 400
-    if action in ("approve", "reject", "render", "preview") and not ref:
+    if action in ("approve", "reject", "render", "preview", "check") and not ref:
         return jsonify({"error": "Missing Short reference"}), 400
 
     args = commands[action]
     if action == "render":
+        if payload.get("force"):
+            args.append("--force")
         if payload.get("tts"):
             args.extend(["--tts", str(payload["tts"])])
         extra, error = _music_args(payload)
@@ -1171,6 +1249,7 @@ def api_settings():
     return jsonify({
         "channel": cfg["channel"], "writer": cfg["writer"], "tts": cfg["tts"],
         "video": cfg["video"], "music": cfg["music"], "automation": cfg["automation"],
+        "brand": brand.settings(cfg), "checks": {"fact_check": fact_mode(cfg)},
         "youtube": {
             "channel_name": cfg["youtube"].get("channel_name", ""),
             "channel_id": cfg["youtube"].get("channel_id", ""),
@@ -1239,12 +1318,15 @@ def api_suggest_topics():
     existing = [t.get("topic", "") if isinstance(t, dict) else str(t) for t in (data or {}).get("topics", [])]
     existing += [read_status(f).get("topic", "") for f in all_shorts(cfg.out_dir)]
     existing += [s["title"] for s in shorts_data(cfg)]
+    from . import insights as ins
     from .writer import suggest_topics
+    analysis = channel_insights(cfg) if payload.get("use_data", True) else {"ready": False, "reason": "Channel data was switched off."}
     try:
-        ideas = suggest_topics(cfg, count, [e for e in dict.fromkeys(existing) if e], str(payload.get("theme", "")).strip()[:200], provider)
+        ideas = suggest_topics(cfg, count, [e for e in dict.fromkeys(existing) if e], str(payload.get("theme", "")).strip()[:200], provider,
+                               performance=ins.brief(analysis))
     except Exception as exc:
         return jsonify({"error": str(exc)[:300]}), 500
-    return jsonify({"suggestions": ideas, "provider": provider})
+    return jsonify({"suggestions": ideas, "provider": provider, "data_used": bool(analysis.get("ready")), "data_note": analysis.get("reason", "")})
 
 
 @app.delete("/api/queue/<int:index>")
@@ -1368,6 +1450,51 @@ def scheduler_loop():
 
 
 threading.Thread(target=scheduler_loop, daemon=True, name="autoshorts-scheduler").start()
+
+
+def _logo_file() -> Path:
+    return C.ASSETS / "brand" / f"{current_channel_id()}-logo.png"
+
+
+@app.get("/brand-logo")
+def brand_logo():
+    f = _logo_file()
+    if not f.exists():
+        abort(404)
+    return send_from_directory(f.parent, f.name, max_age=0)
+
+
+@app.post("/api/brand/logo")
+def api_brand_logo_upload():
+    from PIL import Image
+    file = request.files.get("file")
+    if not file:
+        return jsonify({"error": "Choose an image"}), 400
+    data = file.read(2 * 1024 * 1024 + 1)
+    if len(data) > 2 * 1024 * 1024:
+        return jsonify({"error": "Logo must be 2 MB or smaller"}), 400
+    try:
+        import io
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        im = im.convert("RGBA")
+    except Exception:
+        return jsonify({"error": "That file is not a readable PNG, JPG or WebP image"}), 400
+    im.thumbnail((600, 600))
+    f = _logo_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    im.save(f, "PNG")
+    save_config({"brand": {"logo": str(f.relative_to(C.ROOT))}})
+    return jsonify({"saved": True})
+
+
+@app.delete("/api/brand/logo")
+def api_brand_logo_delete():
+    f = _logo_file()
+    if f.exists() and f.parent == C.ASSETS / "brand":
+        f.unlink()
+    save_config({"brand": {"logo": ""}})
+    return jsonify({"deleted": True})
 
 
 @app.get("/media/<folder>/<path:filename>")

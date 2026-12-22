@@ -15,6 +15,15 @@ import numpy as np
 
 RW, RH = 540, 960          # internal render size, upscaled 2x to the full 1080x1920 phone frame
 FOV = math.radians(62)
+FOV_WIDE = math.radians(46)  # vertical field of view of the 16:9 frame (the horizontal one comes out much wider)
+
+
+def _dims():
+    """(render w, render h, output w, output h, vertical fov) for the current layout: a phone screen or a 16:9 frame."""
+    from .draw import L
+    if L.landscape:
+        return 960, 540, 1920, 1080, FOV_WIDE
+    return RW, RH, 1080, 1920, FOV
 SKY_TOP = np.array([70, 150, 235], np.float32) / 255
 SKY_LOW = np.array([200, 235, 250], np.float32) / 255
 LIGHT = np.array([-0.45, 0.85, -0.55], np.float32)
@@ -374,11 +383,13 @@ def _pattern(kind, pl):
     return None, None
 
 
-def render(ells: List[Ell], cam, target, shadows, w=RW, h=RH) -> np.ndarray:
+def render(ells: List[Ell], cam, target, shadows, w=None, h=None) -> np.ndarray:
     """Ray-trace ellipsoids + ground + sky. Returns float32 (h, w, 3) in 0..1."""
+    rw, rh, _, _, fov = _dims()
+    w, h = w or rw, h or rh
     f, r, u = camera_basis(cam, target)
     cam = np.array(cam, np.float32)
-    th = math.tan(FOV / 2)
+    th = math.tan(fov / 2)
     aspect = w / h
     xs = ((np.arange(w, dtype=np.float32) + 0.5) / w * 2 - 1) * th * aspect
     ys = (1 - (np.arange(h, dtype=np.float32) + 0.5) / h * 2) * th
@@ -539,17 +550,22 @@ def scene_image(animal: str, count: int, lt: float, dur: float, tint: Optional[s
     nr = len(rows)
     cam = (sway, 3.0 + 1.9 * (nr - 1), -6.6 - 0.45 * count ** 0.5)
     target = (sway * 0.3, 1.3 + 0.5 * (nr - 1), 1.6 * nr)
+    if _dims()[2] > _dims()[3]:      # widescreen: pull back and aim a little lower so the heading does not cover the animals
+        cam = (cam[0], cam[1] - 0.2 + 0.5 * nr, cam[2] - 0.2 - 0.4 * nr)
+        target = (target[0], target[1] + 0.9, target[2])
     img = render(ells, cam, target, shadows)
     im = Image.fromarray((img * 255).astype(np.uint8), "RGB")
-    return im.resize((1080, 1920), Image.Resampling.BICUBIC), visible
+    return im.resize(_dims()[2:4], Image.Resampling.BICUBIC), visible
 
 
-def project(p, cam, target, w=RW, h=RH):
+def project(p, cam, target, w=None, h=None):
     """World point -> render-pixel (x, y)."""
+    rw, rh, _, _, fov = _dims()
+    w, h = w or rw, h or rh
     f, r, u = camera_basis(cam, target)
     rel = np.array(p, np.float32) - np.array(cam, np.float32)
     zc = float(rel @ f)
-    th = math.tan(FOV / 2)
+    th = math.tan(fov / 2)
     return (float(rel @ r) / (zc * th * (w / h)) * 0.5 + 0.5) * w, (0.5 - float(rel @ u) / (zc * th) * 0.5) * h
 
 
@@ -585,13 +601,13 @@ def compare_image(sides, lt: float, dur: float):
     cam = (sway, 3.4, -9.4)
     target = (sway * 0.3, 1.9, 0.0)
     img = render(ells, cam, target, shadows)
-    im = Image.fromarray((img * 255).astype(np.uint8), "RGB").resize((1080, 1920), Image.Resampling.BICUBIC)
+    im = Image.fromarray((img * 255).astype(np.uint8), "RGB").resize(_dims()[2:4], Image.Resampling.BICUBIC)
     px = []
     for i, sd in enumerate(sides):
         sx, _ = project((xs[i], 0, sd.z), cam, target)
-        px.append(sx / RW * 1080)
+        px.append(sx / _dims()[0] * _dims()[2])
     vx, vy = project((0, 1.4, 0), cam, target)
-    return im, px, (vx / RW * 1080, vy / RH * 1920)
+    return im, px, (vx / _dims()[0] * _dims()[2], vy / _dims()[1] * _dims()[3])
 
 
 def backdrop_image(lt: float):
@@ -602,7 +618,7 @@ def backdrop_image(lt: float):
         _DECOR = _decor()
     sway = math.sin(lt * 0.9) * 0.9
     img = render(list(_DECOR), (sway, 3.2, -8.8), (sway * 0.3, 2.0, 0.5), [])
-    return Image.fromarray((img * 255).astype(np.uint8), "RGB").resize((1080, 1920), Image.Resampling.BICUBIC)
+    return Image.fromarray((img * 255).astype(np.uint8), "RGB").resize(_dims()[2:4], Image.Resampling.BICUBIC)
 
 
 def cheer_image(lt: float, dur: float):
@@ -633,5 +649,6 @@ def cheer_image(lt: float, dur: float):
         y = 7.5 - ((lt * sp * 2.0 + ph) % 6.3) / 6.3 * 7.2
         ells.append(Ell((x0 + math.sin(lt * 2 + ph) * 0.4, y, z0), (0.13, 0.13, 0.04), cols[j % 6], gloss=0.8))
     cam = (0.0, 3.2, -8.8)
-    img = render(ells, cam, (0.0, 2.0, 0.5), shadows)
-    return Image.fromarray((img * 255).astype(np.uint8), "RGB").resize((1080, 1920), Image.Resampling.BICUBIC)
+    tgt = (0.0, 3.0, 0.5) if _dims()[2] > _dims()[3] else (0.0, 2.0, 0.5)      # widescreen: animals sit low, the title has the sky
+    img = render(ells, cam, tgt, shadows)
+    return Image.fromarray((img * 255).astype(np.uint8), "RGB").resize(_dims()[2:4], Image.Resampling.BICUBIC)

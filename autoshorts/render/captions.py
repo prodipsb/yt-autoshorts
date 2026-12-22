@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List
 
-from .draw import BG, DARK, W, WHITE, YEL, font, mix, prog
+from .draw import BG, DARK, L, WHITE, YEL, font, mix, pick, prog
 
 CAP_Y = 1400
 FONT_W, FONT_S = "ExtraBold", 68
@@ -96,20 +96,20 @@ def draw_captions(d, pages: List[Page], t: float, style=None):
     lines, cur = [], []
     for w in page.words:
         test = " ".join(x.text for x in cur + [w])
-        if cur and d.textlength(test, font=fnt) > MAX_W:
+        if cur and d.textlength(test, font=fnt) > pick(MAX_W, 1500):
             lines.append(cur)
             cur = []
         cur.append(w)
     lines.append(cur)
     lh = {"small": 76, "medium": 92, "large": 108}[size]
-    cap_y = {"top": 480, "center": 980, "bottom": CAP_Y}[position]
+    cap_y = pick({"top": 480, "center": 980, "bottom": CAP_Y}, {"top": 200, "center": 480, "bottom": 850})[position]
     y0 = cap_y + int((1 - k) * 30)
     space = d.textlength(" ", font=fnt)
     spoken = [w for w in page.words if w.start <= t]
     current = spoken[-1] if spoken and t < spoken[-1].end + 0.4 else None
     for li, ln in enumerate(lines):
         total = sum(d.textlength(w.text, font=fnt) for w in ln) + space * (len(ln) - 1)
-        x = (W - total) / 2
+        x = (L.W - total) / 2
         y = y0 + li * lh
         for w in ln:
             tw = d.textlength(w.text, font=fnt)

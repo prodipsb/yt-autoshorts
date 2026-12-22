@@ -68,18 +68,17 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
         data, sr = sf.read(str(voice), dtype="float32")
         voice_duration = len(data) / sr
         log(f"  voice: your recording ({voice_duration:.1f}s)")
-        weights = [max(1, len(plain(sc.narration).split())) for sc in spec.scenes]
-        available = max(voice_duration - vc["scene_gap"] * max(0, len(weights) - 1), 0.1)
-        weighted_total = sum(weights)
+        from .voice_sync import scene_durations
+        from .tts import estimate_words
+        lengths = scene_durations(voice, voice_duration, [plain(sc.narration) for sc in spec.scenes], log)
         cursor = LEAD_IN
         for i, sc in enumerate(spec.scenes):
-            scene_duration = available * weights[i] / weighted_total
+            scene_duration = lengths[i]
             caption_text = sc.caption or sc.narration
-            from .tts import estimate_words
             caption_timing = estimate_words(plain(caption_text), scene_duration)
             words += build_words(caption_text, caption_timing, cursor, i)
-            slots.append(Slot(cursor, cursor + scene_duration + vc["scene_gap"], sc.visual))
-            cursor += scene_duration + vc["scene_gap"]
+            slots.append(Slot(cursor, cursor + scene_duration, sc.visual))
+            cursor += scene_duration
             log(f"    scene {i + 1}/{len(spec.scenes)}: {scene_duration:.1f}s")
         duration = max(cursor, voice_duration + LEAD_IN) + vc["tail"]
     else:
@@ -132,8 +131,27 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     tl = Timeline(spec, slots, pages, duration)
     log(f"  video: {duration:.1f}s, {len(spec.scenes)} scenes")
     silent = folder / "video_silent.mp4"
-    render(tl, silent, fps=vc["fps"], crf=vc["crf"], preset=vc["preset"], log=log)
-    frame_thumb = tl.frame(min(1.6, duration / 2)).convert("RGB")
+    aspect = vc.get("aspect", "9:16")
+    tl.landscape = aspect == "16:9"
+    render(tl, silent, fps=vc["fps"], crf=vc["crf"], preset=vc["preset"], log=log, aspect=aspect)
+    if spec.presenter.file:  # a clip of you talking, looped over the whole video
+        from .config import ROOT as _root
+        clip = Path(spec.presenter.file) if Path(spec.presenter.file).is_absolute() else _root / spec.presenter.file
+        if clip.is_file():
+            from .render.presenter import add_presenter, add_reactive_photo, is_image
+            with_you = folder / "video_presenter.mp4"
+            if is_image(clip):  # a photo: it reacts to the narration's loudness
+                log("  adding your photo (reacts to the voice)")
+                add_reactive_photo(silent, clip, voice, with_you, aspect, vc["fps"], duration,
+                                   spec.presenter.position, spec.presenter.size, spec.presenter.shape)
+            else:
+                log("  adding your talking clip")
+                add_presenter(silent, clip, with_you, aspect, spec.presenter.position, spec.presenter.size, spec.presenter.shape)
+            with_you.replace(silent)
+        else:
+            log(f"  talking clip not found, skipped: {clip}")
+    from .thumbnails import fit_aspect
+    frame_thumb = fit_aspect(tl.frame(min(1.6, duration / 2)).convert("RGB"), aspect)
     frame_thumb.save(folder / "thumbnail.auto.jpg", quality=90)
     if not read_status(folder).get("thumbnail_custom"):  # a thumbnail you picked or uploaded survives re-rendering
         frame_thumb.save(folder / "thumbnail.jpg", quality=90)
@@ -143,8 +161,8 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     log("  mixing audio")
     mux(silent, voice, final, cfg, spec)
     silent.unlink(missing_ok=True)
-    write_metadata(spec, folder)
-    write_status(folder, status="rendered", video=final.name, duration=round(duration, 1), render_seconds=round(time.time() - started, 1), tts="Your voice" if custom_voice else tts.name)
+    write_metadata(spec, folder, shorts=aspect == "9:16")
+    write_status(folder, status="rendered", aspect=aspect, video=final.name, duration=round(duration, 1), render_seconds=round(time.time() - started, 1), tts="Your voice" if custom_voice else tts.name)
     log(f"  done: {final}")
     return final
 
@@ -168,11 +186,11 @@ def mux(video: Path, voice: Path, out: Path, cfg: dict, spec: ShortSpec | None =
     subprocess.run(cmd, check=True)
 
 
-def write_metadata(spec: ShortSpec, folder: Path) -> None:
+def write_metadata(spec: ShortSpec, folder: Path, shorts: bool = True) -> None:
     tags = [t.lstrip("#").strip() for t in spec.tags if t.strip()]
     desc = spec.description.strip()
     hashtags = " ".join("#" + t.replace(" ", "") for t in tags[:5])
-    if "#shorts" not in desc.lower():
+    if shorts and "#shorts" not in desc.lower():  # square and wide videos are regular uploads, not Shorts
         desc += "\n\n#shorts"
     meta = {"title": spec.title[:100], "description": f"{desc}\n{hashtags}".strip(),
             "tags": tags, "pinned_comment": spec.pinned_comment or ""}

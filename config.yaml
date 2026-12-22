@@ -29,6 +29,11 @@ tts:
   elevenlabs:
     voice_id: ''
     model_id: eleven_multilingual_v2
+  my_voice:
+    engine: local
+    sample: /home/prodip/automation/yt-autoshorts/.voice-clone/sample.wav
+    name: My voice
+    voice_id: null
 video:
   font: Fredoka
   fps: 30

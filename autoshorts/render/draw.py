@@ -8,7 +8,30 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..config import ASSETS
 
-W, H = 1080, 1920
+W, H = 1080, 1920          # the vertical (Shorts) canvas: also what the 3D scenes are drawn on
+
+
+class _Layout:
+    """Which canvas the 2D scene templates draw on. 'portrait' is 1080x1920; 'landscape' is a real 1920x1080 frame."""
+    landscape = False
+    W, H = 1080, 1920
+
+    @property
+    def cx(self):
+        return self.W / 2
+
+
+L = _Layout()
+
+
+def set_layout(landscape: bool) -> None:
+    L.landscape = bool(landscape)
+    L.W, L.H = (1920, 1080) if landscape else (1080, 1920)
+
+
+def pick(portrait, landscape):
+    """A value for the current layout."""
+    return landscape if L.landscape else portrait
 BG = (13, 17, 28)
 PANEL = (27, 33, 50)
 GRID = (18, 23, 36)
@@ -74,14 +97,14 @@ def mix(c1, c2, k):
     return tuple(int(c1[i] + (c2[i] - c1[i]) * k) for i in range(3))
 
 
-@lru_cache(maxsize=1)
-def background() -> Image.Image:
-    im = Image.new("RGB", (W, H), BG)
+@lru_cache(maxsize=4)
+def background(w: int = W, h: int = H) -> Image.Image:
+    im = Image.new("RGB", (w, h), BG)
     d = ImageDraw.Draw(im)
-    for gx in range(0, W, 90):
-        d.line((gx, 0, gx, H), fill=GRID)
-    for gy in range(0, H, 90):
-        d.line((0, gy, W, gy), fill=GRID)
+    for gx in range(0, w, 90):
+        d.line((gx, 0, gx, h), fill=GRID)
+    for gy in range(0, h, 90):
+        d.line((0, gy, w, gy), fill=GRID)
     return im
 
 

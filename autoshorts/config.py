@@ -29,7 +29,7 @@ DEFAULTS: dict[str, Any] = {
         "openai": {"model": "gpt-4o-mini-tts", "voice": "onyx"},
         "elevenlabs": {"voice_id": "", "model_id": "eleven_multilingual_v2"},
     },
-    "video": {"width": 1080, "height": 1920, "fps": 30, "crf": 20, "preset": "medium",
+    "video": {"aspect": "9:16", "width": 1080, "height": 1920, "fps": 30, "crf": 20, "preset": "medium",
               "scene_gap": 0.15, "tail": 1.2},
     "music": {"file": "", "volume": 0.10},
     "output_dir": "output",

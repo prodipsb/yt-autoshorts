@@ -74,6 +74,15 @@ def estimate_words(text: str, duration: float, lead: float = 0.05, trail: float 
 
 def get_provider(cfg: dict, override: Optional[str] = None) -> TTSProvider:
     name = (override or cfg["tts"]["provider"]).lower()
+    if name == "myvoice":  # the voice cloned from your own sample
+        mine = cfg["tts"].get("my_voice") or {}
+        if mine.get("engine") == "local":  # free, offline, from your sample
+            from .clone import LocalCloneTTS
+            return LocalCloneTTS(cfg)
+        if not mine.get("voice_id"):
+            raise RuntimeError("No cloned voice yet. Create one with 'Use my own voice' in the Generate Video dialog.")
+        cfg["tts"].setdefault("elevenlabs", {})["voice_id"] = mine["voice_id"]
+        name = "elevenlabs"
     if name == "kokoro":
         from .kokoro import KokoroTTS as P
     elif name == "edge":

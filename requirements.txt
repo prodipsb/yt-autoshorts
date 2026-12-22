@@ -15,3 +15,5 @@ google-api-python-client>=2.100
 google-auth-oauthlib>=1.2
 # Local web studio
 flask>=3.0
+# matches an uploaded full narration to the scenes (optional, free, runs on the CPU)
+faster-whisper>=1.0

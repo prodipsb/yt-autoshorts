@@ -14,7 +14,8 @@ from zoneinfo import ZoneInfo
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl"]
 
 
-def _service(cfg):
+def _service(cfg, interactive: bool = True):
+    from google.auth.exceptions import RefreshError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
@@ -26,8 +27,19 @@ def _service(cfg):
     creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
+            try:
+                creds.refresh(Request())
+            except RefreshError as e:
+                # Refresh token expired/revoked (e.g. OAuth app in "Testing" mode
+                # expires tokens after 7 days). Discard it and re-authorize.
+                print(f"YouTube token refresh failed ({e}); re-authorizing...")
+                token.unlink(missing_ok=True)
+                creds = None
         else:
+            creds = None
+        if creds is None and not interactive:
+            raise RuntimeError("YouTube is not connected, or the login expired. Reconnect it from Settings.")
+        if creds is None:
             if not secrets.exists():
                 raise RuntimeError(f"Missing {secrets.name}. Follow 'Connect YouTube' in README.md.")
             flow = InstalledAppFlow.from_client_secrets_file(str(secrets), SCOPES)
@@ -94,6 +106,13 @@ def next_slot(cfg, taken: list[str]) -> dt.datetime:
     raise RuntimeError("No free publish slot found")
 
 
+def set_thumbnail(cfg, video_id: str, image: Path) -> None:
+    """Replace the thumbnail of a video that is already on YouTube."""
+    from googleapiclient.http import MediaFileUpload
+
+    _service(cfg).thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(image), mimetype="image/jpeg")).execute()
+
+
 def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=print, privacy: str | None = None) -> str:
     from googleapiclient.http import MediaFileUpload
 
@@ -132,7 +151,7 @@ def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=p
         if st:
             log(f"    uploaded {int(st.progress() * 100)}%")
     vid = resp["id"]
-    thumb = folder / "thumbnail.jpg"
+    thumb = folder / "thumbnail.jpg"  # exactly the cover you picked, in your chosen ratio
     if thumb.exists():
         try:
             yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
@@ -147,3 +166,33 @@ def upload(cfg, folder: Path, video: Path, publish_at: dt.datetime | None, log=p
         except Exception as e:  # comments can be disabled until publish
             log(f"    could not post comment yet: {e}")
     return vid
+
+
+def channel_stats(cfg) -> dict:
+    """Live numbers for the connected channel: profile, subscribers, views, and the latest uploads. Never opens a login window."""
+    yt = _service(cfg, interactive=False)
+    r = yt.channels().list(part="snippet,statistics,contentDetails", mine=True).execute()
+    items = r.get("items") or []
+    if not items:
+        raise RuntimeError("No YouTube channel found for this login.")
+    ch = items[0]
+    sn, st = ch.get("snippet", {}), ch.get("statistics", {})
+    thumbs = sn.get("thumbnails", {})
+    recent = []
+    uploads = ch.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
+    if uploads:
+        pl = yt.playlistItems().list(part="contentDetails", playlistId=uploads, maxResults=5).execute()
+        ids = [i["contentDetails"]["videoId"] for i in pl.get("items", [])]
+        if ids:
+            vs = yt.videos().list(part="snippet,statistics", id=",".join(ids)).execute()
+            for v in vs.get("items", []):
+                recent.append({"id": v["id"], "title": v["snippet"]["title"], "published": v["snippet"]["publishedAt"],
+                               "views": int(v["statistics"].get("viewCount", 0)), "likes": int(v["statistics"].get("likeCount", 0)),
+                               "comments": int(v["statistics"].get("commentCount", 0))})
+    return {
+        "id": ch["id"], "title": sn.get("title", ""), "handle": sn.get("customUrl", ""), "description": sn.get("description", ""),
+        "avatar": (thumbs.get("medium") or thumbs.get("default") or {}).get("url", ""), "country": sn.get("country", ""),
+        "created": sn.get("publishedAt", ""), "url": f"https://www.youtube.com/channel/{ch['id']}",
+        "subscribers": None if st.get("hiddenSubscriberCount") else int(st.get("subscriberCount", 0)),
+        "views": int(st.get("viewCount", 0)), "videos": int(st.get("videoCount", 0)), "recent": recent,
+    }

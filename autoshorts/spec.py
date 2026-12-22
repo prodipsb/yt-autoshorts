@@ -109,6 +109,14 @@ class VoiceTrack(BaseModel):
     file: Optional[str] = None
 
 
+class Presenter(BaseModel):
+    """A short muted clip of you talking, looped as a picture-in-picture bubble over the whole video."""
+    file: Optional[str] = None
+    position: Literal["bottom-right", "bottom-left", "top-right", "top-left"] = "bottom-right"
+    size: Literal["small", "medium", "large"] = "medium"
+    shape: Literal["circle", "rounded"] = "circle"
+
+
 class CaptionStyle(BaseModel):
     visible: bool = True
     position: Literal["top", "center", "bottom"] = "bottom"
@@ -129,10 +137,11 @@ class ShortSpec(BaseModel):
     series: str = Field(description="Small pill label at the top, e.g. 'INTERVIEW QUESTION #2'")
     headline: str = Field(description="Persistent headline under the pill, under 28 characters")
     pinned_comment: Optional[str] = None
-    format: Optional[str] = Field(None, description="Leave empty; set by the studio (lesson, song, story, quiz, counting, action)")
+    format: Optional[str] = Field(None, description="Leave empty; set by the studio (for example lesson, song, explainer, myth-vs-fact)")
     captions: CaptionStyle = Field(default_factory=CaptionStyle)
     audio: AudioTrack = Field(default_factory=AudioTrack)
     voice: VoiceTrack = Field(default_factory=VoiceTrack)
+    presenter: Presenter = Field(default_factory=Presenter)
     scenes: List[Scene]
 
     # ---- helpers -------------------------------------------------------

@@ -27,6 +27,7 @@ init_auth(app)
 
 jobs: dict[str, dict] = {}
 scheduler_last_run: dict[str, str] = {}
+STARTED_AT = time.time()
 
 
 def current_channel_id() -> str:
@@ -159,6 +160,7 @@ def shorts_data(cfg: C.Config) -> list[dict]:
             "publish_at": status.get("publish_at"),
             "youtube_url": status.get("youtube_url"),
             "scene_count": len(spec.get("scenes", [])),
+            "aspect": status.get("aspect", "9:16"),
         })
     return rows
 
@@ -180,6 +182,41 @@ def api_channels():
             "active": profile["id"] == registry.get("active_channel_id"),
         })
     return jsonify({"active_channel_id": registry.get("active_channel_id"), "channels": channels})
+
+
+STATS_TTL = 24 * 3600
+
+
+@app.get("/api/channel-stats")
+def api_channel_stats():
+    """Channel numbers from YouTube, fetched at most once every 24 hours and kept in a cache file; page loads only read the file."""
+    cfg = channel_config()
+    token = cfg.path("youtube", "token_file")
+    if not token.exists():
+        return jsonify({"connected": False})
+    cache = token.parent / f"channel_stats_{current_channel_id()}.json"
+    saved = None
+    try:
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    now = time.time()
+    if saved and now - saved.get("fetched", 0) < STATS_TTL:
+        return jsonify({**saved, "connected": True, "cached": True, "next_refresh": saved["fetched"] + STATS_TTL})
+    try:
+        from .youtube import channel_stats
+        data = channel_stats(cfg)
+    except Exception as exc:  # quota, expired login, offline: keep showing the last good numbers
+        if saved:
+            return jsonify({**saved, "connected": True, "cached": True, "stale": True, "error": str(exc),
+                            "next_refresh": now + 600})
+        return jsonify({"connected": True, "error": str(exc)})
+    saved = {"fetched": now, "channel": data}
+    try:
+        cache.write_text(json.dumps(saved), encoding="utf-8")
+    except OSError:
+        pass
+    return jsonify({**saved, "connected": True, "cached": False, "next_refresh": now + STATS_TTL})
 
 
 @app.post("/api/channels")
@@ -435,6 +472,51 @@ def api_upload_short_voice(ref: str):
     return jsonify({"saved": True, "file": relative, "filename": destination.name})
 
 
+@app.post("/api/shorts/<ref>/presenter")
+def api_upload_short_presenter(ref: str):
+    """A short clip of you talking, shown as a looping bubble over the video."""
+    folder = find_short(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    upload = request.files.get("file")
+    if not upload:
+        return jsonify({"error": "A video clip is required"}), 400
+    suffix = Path(secure_filename(upload.filename or "")).suffix.lower()
+    if suffix not in (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".jpg", ".jpeg", ".png", ".webp"):
+        return jsonify({"error": "Upload a photo (JPG, PNG, WebP) or a clip (MP4, MOV, WebM)"}), 400
+    target_dir = folder / "presenter"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for old_file in target_dir.glob("you.*"):
+        old_file.unlink(missing_ok=True)
+    destination = target_dir / f"you{suffix}"
+    upload.save(destination)
+    if suffix in (".jpg", ".jpeg", ".png", ".webp"):  # a photo: the bubble reacts to the narration
+        try:
+            from PIL import Image
+            with Image.open(destination) as im:
+                if min(im.size) < 300:
+                    raise ValueError("small")
+        except Exception:
+            destination.unlink(missing_ok=True)
+            return jsonify({"error": "That photo could not be read or is too small. Use one at least 300 px wide."}), 400
+        relative = destination.relative_to(root()).as_posix()
+        return jsonify({"saved": True, "file": relative, "filename": destination.name, "kind": "photo"})
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
+                            "-of", "json", str(destination)], capture_output=True, text=True)
+    try:
+        info = json.loads(probe.stdout)
+        seconds = float(info["format"]["duration"])
+        info["streams"][0]["width"]
+    except Exception:
+        destination.unlink(missing_ok=True)
+        return jsonify({"error": "That file has no readable video. Upload a clip with you on camera."}), 400
+    if seconds > 60:
+        destination.unlink(missing_ok=True)
+        return jsonify({"error": "Keep the clip under 60 seconds. 5-15 seconds is enough, it loops."}), 400
+    relative = destination.relative_to(root()).as_posix()
+    return jsonify({"saved": True, "file": relative, "filename": destination.name, "seconds": round(seconds, 1), "kind": "clip"})
+
+
 @app.post("/api/shorts/<ref>/audio")
 def api_upload_short_audio(ref: str):
     folder = find_short(ref)
@@ -519,7 +601,9 @@ def _thumb_state(folder: Path) -> dict:
     from .thumbnails import OPTIONS
     options = [{"id": "frame", "label": "Video frame", "url": _thumb_url(folder, "thumbnail.auto.jpg")}] if (folder / "thumbnail.auto.jpg").exists() else []
     options += [{"id": k, "label": label, "url": _thumb_url(folder, f"thumbs/{k}.jpg")} for k, label in OPTIONS.items() if (folder / "thumbs" / f"{k}.jpg").exists()]
-    return {"current": _thumb_url(folder), "custom": bool(read_status(folder).get("thumbnail_custom")), "options": options}
+    status = read_status(folder)
+    return {"current": _thumb_url(folder), "custom": bool(status.get("thumbnail_custom")), "options": options, "aspect": status.get("aspect", "9:16"),
+            "published": bool(status.get("youtube_id")), "youtube_url": status.get("youtube_url")}
 
 
 @app.get("/api/shorts/<ref>/thumbnails")
@@ -527,8 +611,8 @@ def api_thumbnails(ref: str):
     folder = find_short(ref)
     if not folder:
         return jsonify({"error": "Short not found"}), 404
-    if not (folder / "thumbs" / "bold.jpg").exists() and (folder / "spec.json").exists():
-        from .thumbnails import generate
+    from .thumbnails import generate
+    if (folder / "spec.json").exists() and not (folder / "thumbs" / "bold.jpg").exists():
         generate(folder, channel_config()["video"].get("font"))
     return jsonify(_thumb_state(folder))
 
@@ -542,6 +626,28 @@ def api_generate_thumbnails(ref: str):
     from .thumbnails import generate
     generate(folder, channel_config()["video"].get("font"))
     return jsonify(_thumb_state(folder))
+
+
+@app.post("/api/shorts/<ref>/thumbnail/youtube")
+def api_push_thumbnail(ref: str):
+    """Send the current thumbnail to a video that is already published."""
+    folder = find_short(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    vid = read_status(folder).get("youtube_id")
+    if not vid:
+        return jsonify({"error": "This Short has not been uploaded to YouTube yet."}), 400
+    image = folder / "thumbnail.jpg"
+    if not image.exists():
+        return jsonify({"error": "This Short has no thumbnail yet."}), 400
+    if image.stat().st_size > 2 * 1024 * 1024:
+        return jsonify({"error": "The thumbnail is over YouTube's 2 MB limit. Pick or upload a smaller image."}), 400
+    from .youtube import set_thumbnail
+    try:
+        set_thumbnail(channel_config(), vid, image)
+    except Exception as exc:
+        return jsonify({"error": f"YouTube rejected the thumbnail: {str(exc)[:200]}"}), 400
+    return jsonify({"updated": True, "youtube_url": read_status(folder).get("youtube_url")})
 
 
 @app.post("/api/shorts/<ref>/thumbnail")
@@ -559,7 +665,7 @@ def api_set_thumbnail(ref: str):
         if not source.exists():
             return jsonify({"error": "That thumbnail is not available"}), 400
         thumb.write_bytes(source.read_bytes())
-        write_status(folder, thumbnail_custom=choose != "frame")
+        write_status(folder, thumbnail_custom=choose != "frame", thumbnail_choice=choose)
         return jsonify(_thumb_state(folder))
     file = request.files.get("file")
     if not file or not file.filename:
@@ -576,7 +682,7 @@ def api_set_thumbnail(ref: str):
         if thumb.stat().st_size <= 2 * 1024 * 1024 or quality <= 50:
             break
         quality -= 10
-    write_status(folder, thumbnail_custom=True)
+    write_status(folder, thumbnail_custom=True, thumbnail_choice="upload")
     return jsonify(_thumb_state(folder))
 
 
@@ -660,8 +766,12 @@ def api_action():
 
 
 def _music_args(payload: dict) -> tuple[list[str], str | None]:
-    """CLI flags for a per-run music choice, or an error message."""
+    """CLI flags for a per-run music and frame-shape choice, or an error message."""
     args: list[str] = []
+    if payload.get("aspect"):
+        if payload["aspect"] not in ("9:16", "1:1", "16:9"):
+            return [], "Unknown aspect ratio"
+        args += ["--aspect", payload["aspect"]]
     music = str(payload.get("music") or "")
     if music.lower() == "none":
         args += ["--music", "none"]
@@ -683,6 +793,14 @@ def api_create():
     cfg = channel_config()
     payload = request.get_json(silent=True) or {}
     topic = str(payload.get("topic", "")).strip()
+    script = str(payload.get("script", "")).strip()
+    if script:
+        words = len(script.split())
+        if words < 15:
+            return jsonify({"error": "Your script is too short. Paste at least a couple of sentences."}), 400
+        if len(script) > 12000:
+            return jsonify({"error": "Your script is too long (12,000 characters max)."}), 400
+        topic = topic or " ".join(script.split()[:10]).rstrip(".,;:!?")
     if not topic:
         return jsonify({"error": "Topic is required"}), 400
     writer_provider = payload.get("writer_provider")
@@ -695,6 +813,15 @@ def api_create():
         return jsonify({"error": "Claude is not configured. Add ANTHROPIC_API_KEY to .env, then restart the Studio."}), 400
     write_only = bool(payload.get("write_only"))  # script first, so it can be reviewed before rendering
     args = ["write" if write_only else "make", topic]
+    if script:
+        cache = root() / ".script-cache"
+        cache.mkdir(exist_ok=True)
+        for old in cache.glob("*.txt"):  # pasted scripts are only needed while the job runs
+            if time.time() - old.stat().st_mtime > 86400:
+                old.unlink(missing_ok=True)
+        script_file = cache / f"{uuid.uuid4().hex[:10]}.txt"
+        script_file.write_text(script, encoding="utf-8")
+        args.extend(["--script-file", str(script_file)])
     if payload.get("notes"):
         args.extend(["--notes", str(payload["notes"])])
     if payload.get("next"):
@@ -706,7 +833,7 @@ def api_create():
         args.extend(["--format", payload["format"]])
     if payload.get("seconds"):
         try:
-            args.extend(["--seconds", str(max(10, min(int(payload["seconds"]), 180)))])
+            args.extend(["--seconds", str(max(10, min(int(payload["seconds"]), 900)))])
         except (TypeError, ValueError):
             return jsonify({"error": "Target length must be a number of seconds"}), 400
     if not write_only:
@@ -718,7 +845,7 @@ def api_create():
     return jsonify({"job_id": job_id})
 
 
-PRESET_KEYS = {"writer", "format", "tts", "seconds", "music", "volume", "review"}
+PRESET_KEYS = {"aspect", "writer", "format", "tts", "seconds", "music", "volume", "review"}
 
 
 def _presets_file() -> Path:
@@ -769,9 +896,9 @@ def api_voice_sample():
     payload = request.get_json(silent=True) or {}
     cfg = channel_config()
     provider = str(payload.get("tts") or cfg["tts"].get("provider", "kokoro")).lower()
-    if provider not in ("kokoro", "edge", "openai", "elevenlabs"):
+    if provider not in ("kokoro", "edge", "openai", "elevenlabs", "myvoice"):
         return jsonify({"error": "This voice option is silent, so there is nothing to play."}), 400
-    key = hashlib.md5(json.dumps([provider, cfg["tts"].get(provider), cfg["tts"].get("speed"), VOICE_SAMPLE], sort_keys=True, default=str).encode()).hexdigest()[:12]
+    key = hashlib.md5(json.dumps([provider, cfg["tts"].get(provider), cfg["tts"].get("my_voice") if provider == "myvoice" else None, cfg["tts"].get("speed"), VOICE_SAMPLE], sort_keys=True, default=str).encode()).hexdigest()[:12]
     cache = root() / ".voice-cache"
     cache.mkdir(exist_ok=True)
     out = cache / f"{provider}-{key}.mp3"
@@ -809,7 +936,7 @@ def _median(values):
 def api_estimate():
     """Rough time and cost of one run, from this channel's own past runs when there are any."""
     cfg = channel_config()
-    seconds = max(10, min(request.args.get("seconds", type=int) or int(cfg["writer"].get("target_seconds", 45)), 180))
+    seconds = max(10, min(request.args.get("seconds", type=int) or int(cfg["writer"].get("target_seconds", 45)), 900))
     writer = request.args.get("writer") or cfg["writer"].get("provider", "ollama")
     tts = request.args.get("tts") or cfg["tts"].get("provider", "kokoro")
     rows = [read_status(f) for f in all_shorts(cfg.out_dir)]
@@ -830,9 +957,168 @@ def api_estimate():
         price = MODEL_PRICES.get(model)
         out["cost"] = {"model": model, "tokens_in": round(tin), "tokens_out": round(tout), "usd": round((tin * price[0] + tout * price[1]) / 1e6, 3) if price else None,
                        "basis": len(hist)}
-    if tts in ("openai", "elevenlabs"):
-        out["tts_note"] = {"provider": tts, "characters": round(seconds * 2.6 * 6)}
+    mine = cfg["tts"].get("my_voice") or {}
+    if tts == "myvoice" and mine.get("engine") == "local":
+        out["render_s"] = round(render_s + seconds * 14 + 50)  # offline cloning on a CPU runs slower than real time
+        out["total_s"] = round(write_s + out["render_s"])
+        out["tts_note"] = {"provider": "your cloned voice", "local": True}
+    elif tts in ("openai", "elevenlabs", "myvoice"):
+        out["tts_note"] = {"provider": "ElevenLabs" if tts == "myvoice" else tts, "characters": round(seconds * 2.6 * 6)}
     return jsonify(out)
+
+
+ELEVEN_API = "https://api.elevenlabs.io/v1"
+
+
+def _my_voice_state(cfg) -> dict:
+    mine = cfg["tts"].get("my_voice") or None
+    from .tts import clone
+    ready = bool(mine and (mine.get("voice_id") or (mine.get("engine") == "local" and Path(mine.get("sample") or "/nonexistent").is_file())))
+    return {"voice": {"name": mine.get("name"), "engine": mine.get("engine") or "elevenlabs"} if ready else None,
+            "key_configured": bool(os.environ.get("ELEVENLABS_API_KEY")), "local_installed": clone.available(),
+            "is_default": cfg["tts"].get("provider") == "myvoice"}
+
+
+def _eleven_error(resp) -> str:
+    try:
+        detail = resp.json().get("detail")
+        return (detail.get("message") if isinstance(detail, dict) else str(detail))[:240]
+    except Exception:
+        return f"ElevenLabs answered {resp.status_code}"
+
+
+@app.get("/api/my-voice")
+def api_my_voice():
+    return jsonify(_my_voice_state(channel_config()))
+
+
+@app.post("/api/my-voice")
+def api_create_my_voice():
+    """Clone the speaker of an uploaded sample (ElevenLabs instant cloning) and keep the voice for every video."""
+    import requests
+    from .tts import clone
+    engine = request.form.get("engine") or ("local" if clone.available() else "elevenlabs")
+    key = os.environ.get("ELEVENLABS_API_KEY")
+    if engine == "local":
+        return _create_local_voice()
+    if not key:
+        return jsonify({"error": "Add ELEVENLABS_API_KEY to .env (a plan with voice cloning), then restart the Studio. Cloning is done by ElevenLabs."}), 400
+    if request.form.get("consent") != "1":
+        return jsonify({"error": "Confirm that this is your own voice, or that you have the speaker's permission."}), 400
+    name = (request.form.get("name") or "My voice").strip()[:40] or "My voice"
+    files = [f for f in request.files.getlist("files") if f and f.filename]
+    if not files:
+        return jsonify({"error": "Choose at least one audio sample."}), 400
+    if len(files) > 5:
+        return jsonify({"error": "Use at most 5 sample files."}), 400
+    blobs = []
+    for f in files:
+        data = f.read()
+        if len(data) > 10 * 1024 * 1024:
+            return jsonify({"error": f"{f.filename} is over 10 MB. Use a shorter sample."}), 400
+        blobs.append(("files", (secure_filename(f.filename) or "sample.mp3", data, f.mimetype or "audio/mpeg")))
+    try:
+        r = requests.post(f"{ELEVEN_API}/voices/add", headers={"xi-api-key": key}, files=blobs, timeout=180,
+                          data={"name": f"{name} (Shorts Studio)", "description": "Created from the owner's own sample by Shorts Studio",
+                                "remove_background_noise": "true"})
+    except requests.RequestException as exc:
+        return jsonify({"error": f"Could not reach ElevenLabs: {str(exc)[:160]}"}), 502
+    if not r.ok:
+        return jsonify({"error": f"ElevenLabs could not clone this sample: {_eleven_error(r)}"}), 400
+    voice_id = r.json().get("voice_id")
+    if not voice_id:
+        return jsonify({"error": "ElevenLabs did not return a voice."}), 502
+    cfg = channel_config()
+    old = (cfg["tts"].get("my_voice") or {}).get("voice_id")
+    updates = {"tts": {"my_voice": {"voice_id": voice_id, "name": name, "engine": "elevenlabs", "sample": None}}}
+    if request.form.get("make_default") == "1":
+        updates["tts"].update(provider="myvoice", provider_before_myvoice=cfg["tts"].get("provider") if cfg["tts"].get("provider") != "myvoice" else cfg["tts"].get("provider_before_myvoice", "kokoro"))
+    save_config(updates)
+    if old and old != voice_id:  # replacing: the previous clone is removed from the account
+        try:
+            requests.delete(f"{ELEVEN_API}/voices/{old}", headers={"xi-api-key": key}, timeout=30)
+        except requests.RequestException:
+            pass
+    return jsonify(_my_voice_state(channel_config()))
+
+
+def _create_local_voice():
+    """Keep a clean reference clip from the uploaded sample for the free offline cloning engine."""
+    import subprocess
+    from .tts import clone
+    if not clone.available():
+        return jsonify({"error": "The free cloning engine is not installed yet. Run: bash scripts/install-voice-clone.sh"}), 400
+    if request.form.get("consent") != "1":
+        return jsonify({"error": "Confirm that this is your own voice, or that you have the speaker's permission."}), 400
+    files = [f for f in request.files.getlist("files") if f and f.filename]
+    if not files:
+        return jsonify({"error": "Choose at least one audio sample."}), 400
+    name = (request.form.get("name") or "My voice").strip()[:40] or "My voice"
+    clone.SAMPLE_DIR.mkdir(exist_ok=True)
+    parts = []
+    for i, f in enumerate(files[:5]):
+        data = f.read()
+        if len(data) > 25 * 1024 * 1024:
+            return jsonify({"error": f"{f.filename} is too big. Use a sample under 25 MB."}), 400
+        part = clone.SAMPLE_DIR / f"part{i}{Path(secure_filename(f.filename)).suffix or '.audio'}"
+        part.write_bytes(data)
+        parts.append(part)
+    target = clone.SAMPLE_DIR / "sample.wav"
+    inputs = [x for part in parts for x in ("-i", str(part))]
+    chain = "".join(f"[{i}:a]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1,silenceremove=start_periods=1:start_threshold=-45dB,atrim=0:30,aresample=24000,pan=mono|c0=c0[a]"
+    run = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", chain, "-map", "[a]", str(target)], capture_output=True, text=True)
+    for part in parts:
+        part.unlink(missing_ok=True)
+    if run.returncode or not target.is_file():
+        return jsonify({"error": "Could not read that audio. Try an MP3 or WAV file."}), 400
+    length = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(target)], capture_output=True, text=True).stdout or 0)
+    if length < 5:
+        target.unlink(missing_ok=True)
+        return jsonify({"error": f"Only {length:.0f}s of speech found. Use at least 10 seconds (20 to 30 is best)."}), 400
+    updates = {"tts": {"my_voice": {"engine": "local", "sample": str(target), "name": name, "voice_id": None}}}
+    if request.form.get("make_default") == "1":
+        before = channel_config()["tts"]
+        updates["tts"].update(provider="myvoice", provider_before_myvoice=before.get("provider") if before.get("provider") != "myvoice" else before.get("provider_before_myvoice", "kokoro"))
+    save_config(updates)
+    return jsonify({**_my_voice_state(channel_config()), "sample_seconds": round(length)})
+
+
+@app.post("/api/my-voice/default")
+def api_my_voice_default():
+    """Make the cloned voice the default for every video (or go back to the previous default)."""
+    cfg = channel_config()
+    if not _my_voice_state(cfg)["voice"]:
+        return jsonify({"error": "Create your voice first."}), 400
+    if (request.get_json(silent=True) or {}).get("enabled"):
+        before = cfg["tts"].get("provider")
+        save_config({"tts": {"provider": "myvoice", "provider_before_myvoice": before if before != "myvoice" else cfg["tts"].get("provider_before_myvoice", "kokoro")}})
+    else:
+        save_config({"tts": {"provider": cfg["tts"].get("provider_before_myvoice") or "kokoro"}})
+    return jsonify(_my_voice_state(channel_config()))
+
+
+@app.delete("/api/my-voice")
+def api_delete_my_voice():
+    """Forget the cloned voice and delete it from the ElevenLabs account."""
+    import requests
+    cfg = channel_config()
+    mine = cfg["tts"].get("my_voice") or {}
+    voice_id = mine.get("voice_id")
+    if mine.get("sample"):
+        Path(mine["sample"]).unlink(missing_ok=True)
+    warning = None
+    if voice_id and os.environ.get("ELEVENLABS_API_KEY"):
+        try:
+            r = requests.delete(f"{ELEVEN_API}/voices/{voice_id}", headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]}, timeout=30)
+            if not r.ok and r.status_code != 404:
+                warning = f"The voice could not be deleted from ElevenLabs ({_eleven_error(r)}). Remove it there manually."
+        except requests.RequestException:
+            warning = "Could not reach ElevenLabs to delete the voice. Remove it there manually."
+    updates = {"tts": {"my_voice": {"voice_id": None, "sample": None, "name": None, "engine": None}}}
+    if cfg["tts"].get("provider") == "myvoice":
+        updates["tts"]["provider"] = cfg["tts"].get("provider_before_myvoice") or "kokoro"
+    save_config(updates)
+    return jsonify({**_my_voice_state(channel_config()), "warning": warning})
 
 
 @app.get("/api/create-options")
@@ -1028,6 +1314,29 @@ def api_analytics():
         "rendered": status_counts["rendered"], "status_counts": status_counts,
         "queue_remaining": len(load_queue(cfg)), "recent": shorts[:8],
     })
+
+
+@app.get("/api/schedule-status")
+def api_schedule_status():
+    """When the automation runs next, mirroring scheduler_loop: once a day, on the exact minute, in the channel's time zone."""
+    cfg = channel_config()
+    automation = cfg.get("automation", {})
+    tz = ZoneInfo(cfg["youtube"].get("timezone", "UTC"))
+    now = dt.datetime.now(tz)
+    out = {"enabled": bool(automation.get("enabled")), "count": int(automation.get("count", 1)),
+           "time": str(automation.get("schedule_time", "09:00")), "timezone": str(tz), "now": now.timestamp(),
+           "studio_started": STARTED_AT}
+    try:
+        at = dt.time.fromisoformat(out["time"])
+    except ValueError:
+        return jsonify({**out, "enabled": False, "error": "Invalid time"})
+    ran_today = scheduler_last_run.get(current_channel_id()) == f"{current_channel_id()}:{now.strftime('%Y-%m-%d')}"
+    today = dt.datetime.combine(now.date(), dt.time(at.hour, at.minute), tzinfo=tz)
+    nxt = today
+    if ran_today or now.replace(second=0, microsecond=0) > today:
+        nxt = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time(at.hour, at.minute), tzinfo=tz)
+    out.update(next_run=nxt.timestamp(), next_label=nxt.strftime("%a %d %b, %H:%M"), ran_today=ran_today)
+    return jsonify(out)
 
 
 def scheduler_loop():

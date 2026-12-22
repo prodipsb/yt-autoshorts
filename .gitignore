@@ -11,3 +11,6 @@ secrets/
 tokens/
 channels.yaml
 .voice-cache/
+.script-cache/
+.venv-clone/
+.voice-clone/

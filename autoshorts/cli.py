@@ -51,10 +51,16 @@ def cmd_write(cfg, a):
     ep = _episode(cfg)
     print(f"Writing Short #{ep}: {a.topic}")
     import time as _time
+    script = ""
+    if getattr(a, "script_file", None):
+        script = Path(a.script_file).read_text(encoding="utf-8").strip()
+        words = len(script.split())
+        cfg["writer"]["target_seconds"] = max(10, min(round(words / 2.6), 900))  # the length is whatever the script is
+        print(f"  using your script: {words} words, about {cfg['writer']['target_seconds']}s")
     t0 = _time.time()
-    spec = write_spec(a.topic, cfg, ep, notes=a.notes or "", next_topic=a.next or "", fmt_request=getattr(a, "format", "") or "")
+    spec = write_spec(a.topic, cfg, ep, notes=a.notes or "", next_topic=a.next or "", fmt_request=getattr(a, "format", "") or "", script=script)
     from .writer import LAST_USAGE
-    usage = {"write_seconds": round(_time.time() - t0, 1), "writer": LAST_USAGE.get("provider") or cfg["writer"].get("provider"),
+    usage = {"manual_script": bool(script), "write_seconds": round(_time.time() - t0, 1), "writer": LAST_USAGE.get("provider") or cfg["writer"].get("provider"),
              "target_seconds": int(cfg["writer"].get("target_seconds", 45))}
     if LAST_USAGE.get("input") is not None:
         usage.update(tokens_in=LAST_USAGE["input"], tokens_out=LAST_USAGE["output"], writer_model=LAST_USAGE.get("model"))
@@ -79,6 +85,8 @@ def cmd_render(cfg, a):
     else:
         folder = _find(cfg, a.ref)
         spec = ShortSpec.load(folder / "spec.json")
+    if not getattr(a, "aspect", None) and read_status(folder).get("aspect"):
+        cfg["video"]["aspect"] = read_status(folder)["aspect"]  # keep the ratio this Short was made in
     print(f"Rendering {folder.name}")
     build(spec, folder, cfg, tts_name=a.tts)
     return folder
@@ -167,7 +175,7 @@ def _upload(cfg, f: Path, when, privacy: str | None = None):
     video = f / st["video"]
     print(f"Uploading {f.name}" + (f" (goes public {when:%a %d %b %H:%M %Z})" if when else f" ({privacy or cfg['youtube'].get('privacy', 'private')})"))
     vid = upload(cfg, f, video, when, privacy=privacy)
-    url = f"https://youtube.com/shorts/{vid}"
+    url = f"https://youtube.com/shorts/{vid}" if st.get("aspect", "9:16") == "9:16" else f"https://youtu.be/{vid}"
     write_status(f, status="uploaded", youtube_id=vid, youtube_url=url,
                  publish_at=when.isoformat() if when else None)
     print(f"  {url}")
@@ -281,15 +289,19 @@ def main(argv=None):
     p.add_argument("--tts")
     p = add("write", cmd_write, "write a script (spec.json) for a topic with Claude")
     p.add_argument("topic"); p.add_argument("--notes"); p.add_argument("--next", help="next episode topic for the CTA")
-    p.add_argument("--format", help="lesson | song | story | quiz | counting | action (default: auto-rotate)")
+    p.add_argument("--format", help="kids: lesson | song | story | quiz | counting | action; tech: explainer | myth-vs-fact | interview | walkthrough | mistakes (default: auto-rotate on kids channels)")
     p.add_argument("--seconds", type=int, help="target length for this Short")
+    p.add_argument("--script-file", help="text file with your own narration; it is formatted into scenes instead of AI-written")
     p = add("render", cmd_render, "turn a spec.json (or a Short folder) into a video")
     p.add_argument("ref"); p.add_argument("--tts", help="kokoro | edge | openai | elevenlabs | silent")
+    p.add_argument("--aspect", choices=["9:16", "1:1", "16:9"], help="frame shape (default: the one it was made in)")
     p.add_argument("--music", help="background track file for this render, or 'none'")
     p.add_argument("--music-volume", type=float, help="0.0-1.0")
     p = add("make", cmd_make, "write + render in one go")
     p.add_argument("topic"); p.add_argument("--notes"); p.add_argument("--next"); p.add_argument("--tts"); p.add_argument("--format")
     p.add_argument("--seconds", type=int, help="target length for this Short")
+    p.add_argument("--aspect", choices=["9:16", "1:1", "16:9"], help="frame shape (default from config)")
+    p.add_argument("--script-file", help="text file with your own narration; it is formatted into scenes instead of AI-written")
     p.add_argument("--music", help="background track file for this Short, or 'none'")
     p.add_argument("--music-volume", type=float, help="0.0-1.0")
     p = add("preview", cmd_preview, "quick still images of every scene (no voice)")
@@ -320,7 +332,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cfg = C.load_for_channel(config_file=a.config) if not a.config else C.load(a.config)
     if getattr(a, "seconds", None):
-        cfg["writer"]["target_seconds"] = max(10, min(int(a.seconds), 180))
+        cfg["writer"]["target_seconds"] = max(10, min(int(a.seconds), 900))
+    if getattr(a, "aspect", None):
+        cfg["video"]["aspect"] = a.aspect
     if getattr(a, "music", None):
         cfg["music"]["file"] = "" if a.music.lower() == "none" else a.music
     if getattr(a, "music_volume", None) is not None:

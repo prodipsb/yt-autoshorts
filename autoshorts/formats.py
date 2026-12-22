@@ -24,18 +24,45 @@ FORMATS: dict[str, str] = {
         "FORMAT = MOVE ALONG. Each scene gives one safe, slow action to copy (stretch, hop, wave, sleepy yawn) "
         "led by a character. Use 'Ready? Go!' energy and finish with a calm breath."),
 }
-ORDER = ["lesson", "song", "story", "quiz", "counting", "action"]
+KIDS = ["lesson", "song", "story", "quiz", "counting", "action"]
+
+# Formats for software / system-design channels. They lean on the diagram templates (flow, versus, list, stat, code).
+FORMATS.update({
+    "explainer": (
+        "FORMAT = EXPLAINER. Hook with the one question this topic answers. Then: the plain-English definition in one "
+        "scene, a small flow diagram showing how it works (2-5 nodes), one realistic example with numbers (stat scene), "
+        "and the rule of thumb for when to use it. Teach one idea, not five."),
+    "myth-vs-fact": (
+        "FORMAT = MYTH VS FACT. Hook with a popular belief engineers repeat. Alternate 3 rounds: a scene stating the MYTH "
+        "(use a versus or list scene with crosses), then a scene with the FACT and the real reason (check marks, a stat or "
+        "a small diagram). Close with the one-line truth to remember."),
+    "interview": (
+        "FORMAT = INTERVIEW Q&A. Scene 1 is a chat scene: the interviewer asks the question. Then show a weak answer in one "
+        "scene and why it fails, then the strong answer built up step by step (flow or list scenes), then the follow-up "
+        "question an interviewer would ask next and a short answer to it."),
+    "walkthrough": (
+        "FORMAT = WALKTHROUGH. Follow one request or piece of data from start to finish, one step per scene, using the same "
+        "flow diagram and lighting up the next node each time (packets, highlight). Narrate 'First... Then... Finally...'. "
+        "End by naming the step where it usually breaks."),
+    "mistakes": (
+        "FORMAT = COMMON MISTAKES. Hook with the cost of getting it wrong. Then 3-4 mistakes, one per scene: the mistake "
+        "(cross list or code with the bug), what goes wrong with a real number, and the fix in one line. End with a "
+        "short checklist (list scene) of what to do instead."),
+})
+TECH = ["explainer", "myth-vs-fact", "interview", "walkthrough", "mistakes"]
+ORDER = KIDS + TECH
 
 
-def pick(requested: str | None, recent: list[str]) -> str:
-    """Use the requested format; with 'auto' or none, choose the one used least recently."""
+def pick(requested: str | None, recent: list[str], kids: bool = True) -> str:
+    """Use the requested format; with 'auto' or none, choose the one used least recently from this channel's own kind."""
     r = (requested or "auto").lower()
     if r in FORMATS:
         return r
-    for f in ORDER:  # never used first, then the oldest-used
+    pool = KIDS if kids else TECH
+    for f in pool:  # never used first, then the oldest-used
         if f not in recent:
             return f
-    return min(ORDER, key=lambda f: len(recent) - 1 - max(i for i, x in enumerate(recent) if x == f))
+    return min(pool, key=lambda f: len(recent) - 1 - max(i for i, x in enumerate(recent) if x == f))
 
 
 def prompt(name: str) -> str:

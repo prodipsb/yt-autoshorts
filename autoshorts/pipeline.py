@@ -166,6 +166,14 @@ def build(spec: ShortSpec, folder: Path, cfg: dict, tts_name: str | None = None,
     silent.unlink(missing_ok=True)
     write_metadata(spec, folder, shorts=aspect == "9:16")
     write_status(folder, status="rendered", aspect=aspect, video=final.name, duration=round(duration, 1), render_seconds=round(time.time() - started, 1), tts="Your voice" if custom_voice else tts.name)
+    try:
+        from . import health
+        issues = health.check(final, expected_seconds=duration, expect_audio=(tts.name != "silent"))
+        write_status(folder, health_checked=True, health_issues=issues)
+        for i in issues:
+            log(f"  WARNING: {i}")
+    except Exception as exc:  # a failing check must never fail the render
+        log(f"  (health check skipped: {exc})")
     log(f"  done: {final}")
     return final
 

@@ -163,6 +163,7 @@ def shorts_data(cfg: C.Config) -> list[dict]:
             "youtube_url": status.get("youtube_url"),
             "scene_count": len(spec.get("scenes", [])),
             "check_issues": len(status.get("check_issues") or []),
+            "health_issues": status.get("health_issues") or [],
             "aspect": status.get("aspect", "9:16"),
         })
     return rows
@@ -446,9 +447,43 @@ def api_upload_external_video():
     return jsonify({"saved": True, "folder": folder.name, "video_url": f"/media/{folder.name}/{video.name}", "job_id": job_id})
 
 
+TRASH_DAYS = 7
+
+
+def _trash_dir(out_dir: Path) -> Path:
+    return out_dir / ".trash"
+
+
+def _purge_trash(out_dir: Path) -> None:
+    """Remove trash entries older than TRASH_DAYS. Only touches direct children of the trash folder."""
+    import shutil
+    trash = _trash_dir(out_dir)
+    if not trash.is_dir():
+        return
+    for entry in trash.iterdir():
+        try:
+            when = int(entry.name.rsplit("__", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        if entry.is_dir() and not entry.is_symlink() and time.time() - when > TRASH_DAYS * 86400:
+            shutil.rmtree(entry, ignore_errors=True)
+
+
+def _trash_entry(ref: str):
+    """The trash folder named exactly `ref`, or None. Never a fuzzy match, never a path."""
+    out_dir = channel_config().out_dir.resolve()
+    trash = _trash_dir(out_dir)
+    if not ref or ref != Path(ref).name or "__" not in ref:
+        return None, out_dir
+    entry = trash / ref
+    if entry.is_dir() and not entry.is_symlink() and entry.resolve().parent == trash.resolve():
+        return entry, out_dir
+    return None, out_dir
+
+
 @app.delete("/api/shorts/<ref>")
 def api_delete_short(ref: str):
-    """Permanently delete one generated video's folder (script, voice, frames, video). Exact folder name only, never a fuzzy match."""
+    """Move one generated video's folder to the Trash (kept 7 days, restorable). Exact folder name only, never a fuzzy match."""
     import shutil
     out_dir = channel_config().out_dir.resolve()
     folder = next((f for f in all_shorts(out_dir) if f.name == ref), None)
@@ -457,11 +492,100 @@ def api_delete_short(ref: str):
     if any(j.get("status") == "running" for j in jobs.values()):
         return jsonify({"error": "A job is running right now. Wait for it to finish, then delete."}), 409
     was = read_status(folder).get("status", "draft")
+    trash = _trash_dir(out_dir)
+    trash.mkdir(exist_ok=True)
+    _purge_trash(out_dir)
+    entry = f"{folder.name}__{int(time.time())}"
     try:
-        shutil.rmtree(folder)
+        shutil.move(str(folder), str(trash / entry))
     except OSError as exc:
         return jsonify({"error": f"Could not delete: {exc}"}), 500
-    return jsonify({"deleted": ref, "was": was})
+    return jsonify({"deleted": ref, "was": was, "trash_id": entry, "days": TRASH_DAYS})
+
+
+def _dir_size(path: Path) -> int:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+@app.get("/api/trash")
+def api_trash():
+    out_dir = channel_config().out_dir.resolve()
+    _purge_trash(out_dir)
+    trash = _trash_dir(out_dir)
+    items = []
+    for entry in sorted(trash.iterdir(), reverse=True) if trash.is_dir() else []:
+        if not entry.is_dir() or entry.is_symlink() or "__" not in entry.name:
+            continue
+        name, _, ts = entry.name.rpartition("__")
+        try:
+            when = int(ts)
+        except ValueError:
+            continue
+        try:
+            meta = json.loads((entry / "metadata.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        items.append({"id": entry.name, "name": name, "title": meta.get("title") or name, "deleted": when,
+                      "days_left": max(0, TRASH_DAYS - int((time.time() - when) // 86400)), "mb": round(_dir_size(entry) / 1e6, 1),
+                      "status": read_status(entry).get("status", "draft")})
+    return jsonify({"items": items, "days": TRASH_DAYS})
+
+
+@app.post("/api/trash/<ref>/restore")
+def api_trash_restore(ref: str):
+    import shutil
+    entry, out_dir = _trash_entry(ref)
+    if entry is None:
+        return jsonify({"error": "That item is no longer in the Trash"}), 404
+    target = out_dir / ref.rpartition("__")[0]
+    if target.exists():
+        return jsonify({"error": f"A video named {target.name} already exists"}), 409
+    shutil.move(str(entry), str(target))
+    return jsonify({"restored": target.name})
+
+
+@app.delete("/api/trash/<ref>")
+def api_trash_delete(ref: str):
+    """Delete one Trash item for good."""
+    import shutil
+    entry, _ = _trash_entry(ref)
+    if entry is None:
+        return jsonify({"error": "That item is no longer in the Trash"}), 404
+    shutil.rmtree(entry)
+    return jsonify({"deleted": ref})
+
+
+@app.post("/api/health/scan")
+def api_health_scan():
+    """Check every rendered video that has not been checked yet (videos made before this feature existed)."""
+    from . import health
+    cfg = channel_config()
+    checked = flagged = 0
+    for folder in all_shorts(cfg.out_dir):
+        st = read_status(folder)
+        video = st.get("video")
+        if not video or st.get("health_checked"):
+            continue
+        issues = health.check(folder / video, float(st.get("duration") or 0), expect_audio=st.get("tts") != "silent")
+        write_status(folder, health_checked=True, health_issues=issues)
+        checked += 1
+        flagged += bool(issues)
+    return jsonify({"checked": checked, "flagged": flagged})
+
+
+@app.post("/api/shorts/<ref>/health")
+def api_short_health(ref: str):
+    """Check one video again (after re-rendering or fixing it)."""
+    from . import health
+    folder = find_short(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    st = read_status(folder)
+    if not st.get("video"):
+        return jsonify({"error": "Render this video first"}), 400
+    issues = health.check(folder / st["video"], float(st.get("duration") or 0), expect_audio=st.get("tts") != "silent")
+    write_status(folder, health_checked=True, health_issues=issues)
+    return jsonify({"issues": issues})
 
 
 @app.get("/api/shorts/<ref>/spec")

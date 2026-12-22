@@ -17,7 +17,7 @@ from werkzeug.utils import secure_filename
 
 from . import brand
 from . import config as C
-from .checks import fact_mode
+from .checks import fact_mode, hook_mode
 from .auth import init_auth, password_configured
 from .pipeline import all_shorts, new_folder, read_status, write_status
 from .spec import ShortSpec, slugify
@@ -731,6 +731,34 @@ def api_save_short_spec(ref: str):
     return jsonify({"saved": True, "folder": folder.name})
 
 
+@app.post("/api/shorts/<ref>/hook")
+def api_short_hook(ref: str):
+    """Score the opening line as it stands in the editor; with generate=true also ask the writer for stronger ones."""
+    from . import hooks
+    from .checks import hook_mode
+    folder = find_short(ref)
+    if not folder:
+        return jsonify({"error": "Short not found"}), 404
+    p = request.get_json(silent=True) or {}
+    narration = str(p.get("narration", ""))[:600]
+    cfg = channel_config()
+    st = read_status(folder)
+    out = {"mode": hook_mode(cfg), **hooks.score(narration), "threshold": hooks.THRESHOLD, "ideas": []}
+    if st.get("hook_for") == narration and st.get("hook_ideas"):
+        out["ideas"] = st["hook_ideas"]
+    if p.get("generate"):
+        try:
+            spec = ShortSpec.load(folder / "spec.json")
+            ideas = hooks.improve(cfg, st.get("topic", ""), [s.narration for s in spec.scenes], narration,
+                                  provider=p.get("writer_provider") or cfg["writer"].get("provider", "ollama"))
+        except Exception as exc:
+            return jsonify({"error": str(exc)[:300]}), 500
+        write_status(folder, hook_ideas=ideas, hook_for=narration)
+        out["ideas"] = ideas
+        out["none_better"] = not ideas
+    return jsonify(out)
+
+
 @app.get("/api/shorts/<ref>/check")
 def api_short_check(ref: str):
     from .checks import fact_mode
@@ -1409,7 +1437,7 @@ def api_settings():
     return jsonify({
         "channel": cfg["channel"], "writer": cfg["writer"], "tts": cfg["tts"],
         "video": cfg["video"], "music": cfg["music"], "automation": cfg["automation"],
-        "brand": brand.settings(cfg), "checks": {"fact_check": fact_mode(cfg)},
+        "brand": brand.settings(cfg), "checks": {"fact_check": fact_mode(cfg), "hook": hook_mode(cfg)},
         "youtube": {
             "channel_name": cfg["youtube"].get("channel_name", ""),
             "channel_id": cfg["youtube"].get("channel_id", ""),

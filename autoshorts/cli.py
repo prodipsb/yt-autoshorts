@@ -69,6 +69,37 @@ def _auto_fact_check(cfg, spec, folder):
         print(f"    - {i}")
 
 
+def _auto_hook(cfg, spec, folder, topic, manual):
+    """Score the opening line. When it is weak, ask the writer for stronger ones (never for a script you wrote yourself)."""
+    from . import hooks
+    from .checks import hook_mode
+    mode = hook_mode(cfg)
+    if mode == "off" or not spec.scenes:
+        return
+    first = spec.scenes[0].narration
+    res = hooks.score(first)
+    write_status(folder, hook_score=res["score"], hook_tips=res["tips"], hook_ideas=[], hook_for=first)
+    print(f"  opening line: {res['score']}/100")
+    if res["score"] >= hooks.THRESHOLD or manual:
+        return
+    print("  the opening is weak, asking for stronger ones...")
+    try:
+        ideas = hooks.improve(cfg, topic, [s.narration for s in spec.scenes], first)
+    except Exception as exc:  # no model available: the script is still fine, it just gets no suggestions
+        print(f"  (no hook suggestions: {exc})")
+        return
+    write_status(folder, hook_ideas=ideas)
+    if mode == "auto" and ideas and ideas[0]["score"] >= res["score"] + 10:
+        spec.scenes[0].narration = ideas[0]["text"]
+        spec.save(folder / "spec.json")
+        write_status(folder, hook_score=ideas[0]["score"], hook_tips=hooks.score(ideas[0]["text"])["tips"], hook_ideas=[],
+                     hook_for=ideas[0]["text"], hook_before=first)
+        print(f"  opening rewritten ({res['score']} -> {ideas[0]['score']}): {ideas[0]['text']}")
+    else:
+        for i in ideas:
+            print(f"    idea ({i['score']}): {i['text']}")
+
+
 def cmd_write(cfg, a):
     from .writer import write_spec
     ep = _episode(cfg)
@@ -93,6 +124,7 @@ def cmd_write(cfg, a):
     folder = new_folder(cfg.out_dir, spec.slug())
     spec.save(folder / "spec.json")
     write_status(folder, status="draft", topic=a.topic, format=spec.format, **usage)
+    _auto_hook(cfg, spec, folder, a.topic, bool(script))
     _auto_fact_check(cfg, spec, folder)
     print(f"  script saved: {folder / 'spec.json'}")
     print(f"  title: {spec.title}")

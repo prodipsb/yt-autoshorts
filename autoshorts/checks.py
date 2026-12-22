@@ -174,3 +174,9 @@ def fact_mode(cfg) -> str:
     """off | warn | block: what a failed fact-check does. Default block: no render until the script is fixed or you override."""
     m = str((cfg.get("checks") or {}).get("fact_check", "block")).lower()
     return m if m in ("off", "warn", "block") else "block"
+
+
+def hook_mode(cfg) -> str:
+    """off | suggest | auto: what to do with a weak opening line. suggest keeps your script and offers stronger lines in the review."""
+    m = str((cfg.get("checks") or {}).get("hook", "suggest")).lower()
+    return m if m in ("off", "suggest", "auto") else "suggest"
